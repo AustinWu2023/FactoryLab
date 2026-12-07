@@ -1,93 +1,149 @@
 @page "/templates"
 @inject FactoryLabApiClient Api
 
-<PageTitle>Templates · FactoryLab</PageTitle>
-<h1>Templates</h1>
+<PageTitle>設備模板 · FactoryLab</PageTitle>
+<PageHeader Subtitle="定義設備會發送哪些欄位與數值產生方式。版本一經建立即不可修改。">
+    <Title>設備模板</Title>
+    <Actions>
+        @if (!_createOpen) { <button @onclick="OpenCreate"><Icon Name="plus" />新增模板</button> }
+    </Actions>
+</PageHeader>
 <ErrorBanner @bind-Message="_error" />
-@if (_info is not null) { <div class="banner info">@_info</div> }
+<InfoBanner @bind-Message="_info" />
 
-<div class="split">
-    <div>
-        <table class="table">
-            <thead><tr><th>代碼</th><th>名稱</th><th>類型</th><th>最新版本</th><th></th></tr></thead>
-            <tbody>
-                @foreach (var t in _templates)
-                {
-                    <tr class="@(t.Id == _selected?.Template.Id ? "selected" : "")">
-                        <td><button class="link" @onclick="() => SelectAsync(t.Id)">@t.Code</button></td>
-                        <td>@t.Name @if (t.BuiltIn) { <span class="badge neutral">內建</span> }</td>
-                        <td>@t.DeviceType</td>
-                        <td class="num">v@(t.LatestVersion)</td>
-                        <td>@if (!t.BuiltIn) { <button class="link danger" @onclick="() => DeleteAsync(t.Id)">刪除</button> }</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-
-        <div class="card">
-            <h3>新增模板</h3>
-            <div class="grid-form">
-                <label>代碼<input @bind="_create.Code" /></label>
-                <label>名稱<input @bind="_create.Name" /></label>
-                <label>類型
-                    <select @bind="_create.DeviceType">
-                        @foreach (var t in Enum.GetValues<DeviceType>()) { <option value="@t">@t</option> }
-                    </select>
-                </label>
-                <label>說明<input @bind="_create.Description" /></label>
-            </div>
-            <label>欄位定義 JSON<textarea rows="10" @bind="_createFieldsJson"></textarea></label>
-            <button @onclick="CreateAsync">建立（v1）</button>
+@if (_createOpen)
+{
+    <div class="card highlight">
+        <div class="card-header">
+            <h3><Icon Name="plus" />新增模板</h3>
+            <button class="ghost icon-only" aria-label="關閉" @onclick="() => _createOpen = false"><Icon Name="close" /></button>
+        </div>
+        <div class="grid-form">
+            <label>代碼<input @bind="_create.Code" placeholder="my-cnc" /></label>
+            <label>名稱<input @bind="_create.Name" /></label>
+            <label>類型
+                <select @bind="_create.DeviceType">
+                    @foreach (var t in Enum.GetValues<DeviceType>()) { <option value="@t">@t</option> }
+                </select>
+            </label>
+            <label>說明<input @bind="_create.Description" /></label>
+        </div>
+        <label>欄位定義 JSON<textarea rows="10" spellcheck="false" @bind="_createFieldsJson"></textarea></label>
+        <div class="form-actions">
+            <button disabled="@_busy" @onclick="CreateAsync">建立（v1）</button>
+            <button class="secondary" @onclick="() => _createOpen = false">取消</button>
         </div>
     </div>
+}
 
-    <div>
+<div class="split">
+    <div class="card flush">
+        <div class="card-header"><h3><Icon Name="template" />模板</h3><span class="muted small">@_templates.Count 個</span></div>
+        @if (_loading)
+        {
+            <Loading />
+        }
+        else if (_templates.Count == 0)
+        {
+            <EmptyState Title="尚無模板" IconName="template" />
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>代碼</th><th>名稱</th><th>類型</th><th class="num">版本</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var t in _templates)
+                        {
+                            <tr class="clickable @(t.Id == _selected?.Template.Id ? "selected" : "")" @key="t.Id" @onclick="() => SelectAsync(t.Id)">
+                                <td><strong class="mono">@t.Code</strong></td>
+                                <td>@t.Name @if (t.BuiltIn) { <span class="tag">內建</span> }</td>
+                                <td><span class="tag">@t.DeviceType</span></td>
+                                <td class="num">v@(t.LatestVersion)</td>
+                                <td class="actions" @onclick:stopPropagation="true">
+                                    @if (!t.BuiltIn) { <ConfirmButton IconOnly="true" Prompt="@($"刪除 {t.Code}？")" OnConfirm="() => DeleteAsync(t.Id)" /> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    <div class="sticky">
         @if (_selected is not null)
         {
             <div class="card">
-                <h3>@_selected.Template.Code 版本</h3>
-                <p class="muted small">版本建立後不可修改；設備指向特定版本，歷史執行保留設定快照。</p>
+                <div class="card-header">
+                    <h3><span class="mono">@_selected.Template.Code</span> 版本紀錄</h3>
+                    <span class="tag">@_selected.Versions.Count 個版本</span>
+                </div>
+                <p class="muted small mt-0">設備指向特定版本；歷史執行保留設定快照，不受新版本影響。</p>
                 @foreach (var v in _selected.Versions)
                 {
-                    <details open="@(v.Version == _selected.Template.LatestVersion)">
-                        <summary>v@(v.Version)・@v.Fields.Count 個欄位・@v.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</summary>
+                    <details open="@(v.Version == _selected.Template.LatestVersion)" @key="v.Id">
+                        <summary><strong>v@(v.Version)</strong> <span class="muted">@v.Fields.Count 個欄位・@v.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</span></summary>
                         <pre>@JsonSerializer.Serialize(v.Fields, Pretty)</pre>
                     </details>
                 }
                 <h4>建立新版本</h4>
-                <textarea rows="16" @bind="_versionJson"></textarea>
-                <button @onclick="CreateVersionAsync">建立 v@(_selected.Template.LatestVersion + 1)</button>
+                <textarea rows="14" spellcheck="false" @bind="_versionJson"></textarea>
+                <div class="form-actions">
+                    <button disabled="@_busy" @onclick="CreateVersionAsync">建立 v@(_selected.Template.LatestVersion + 1)</button>
+                </div>
             </div>
         }
         else
         {
-            <p class="muted">選擇左側模板以檢視欄位與版本。支援的產生器：Constant、Random、Increment、Linear、Sine、Enum、StateDriven、ProductionCount。</p>
+            <div class="card">
+                <EmptyState Title="選擇模板以檢視欄位與版本" IconName="template">點選左側任一列。</EmptyState>
+                <div class="form-section">可用的產生器</div>
+                <ul class="reference-list">
+                    <li><span><code>Constant</code></span><span>固定值</span></li>
+                    <li><span><code>Random</code></span><span>區間內亂數</span></li>
+                    <li><span><code>Increment</code></span><span>每筆遞增</span></li>
+                    <li><span><code>Linear</code></span><span>隨時間線性變化</span></li>
+                    <li><span><code>Sine</code></span><span>正弦波（offset / amplitude / period）</span></li>
+                    <li><span><code>Enum</code></span><span>從清單中挑選</span></li>
+                    <li><span><code>StateDriven</code></span><span>依機台狀態給值</span></li>
+                    <li><span><code>ProductionCount</code></span><span>累計生產件數</span></li>
+                </ul>
+            </div>
         }
     </div>
 </div>
 
 @code {
     private static readonly JsonSerializerOptions Pretty = new(FactoryLabJson.Options) { WriteIndented = true };
-
-    private string? _error, _info;
-    private List<TemplateDto> _templates = [];
-    private TemplateDetailDto? _selected;
-    private string _versionJson = "";
-    private CreateTemplateRequest _create = new();
-    private string _createFieldsJson = """
+    private const string DefaultFieldsJson = """
         [
           { "name": "temperature", "dataType": "Number", "unit": "°C", "min": 0, "max": 100, "decimals": 1,
             "generator": { "kind": "Sine", "offset": 25, "amplitude": 3, "periodSeconds": 60 } }
         ]
         """;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    private string? _error, _info;
+    private bool _loading = true, _busy, _createOpen;
+    private List<TemplateDto> _templates = [];
+    private TemplateDetailDto? _selected;
+    private string _versionJson = "";
+    private CreateTemplateRequest _create = new();
+    private string _createFieldsJson = DefaultFieldsJson;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        _loading = false;
+    }
 
     private async Task LoadAsync()
     {
         try { _templates = (await Api.GetTemplatesAsync()).Items.ToList(); }
         catch (Exception ex) { _error = ex.Message; }
     }
+
+    private void OpenCreate() { _create = new(); _createFieldsJson = DefaultFieldsJson; _createOpen = true; _info = null; }
 
     private async Task SelectAsync(Guid id)
     {
@@ -102,6 +158,7 @@
     private async Task CreateVersionAsync()
     {
         _error = _info = null;
+        _busy = true;
         try
         {
             var fields = JsonSerializer.Deserialize<List<FieldDefinition>>(_versionJson, FactoryLabJson.Options) ?? [];
@@ -112,27 +169,36 @@
         }
         catch (JsonException ex) { _error = $"JSON 格式錯誤：{ex.Message}"; }
         catch (Exception ex) { _error = ex.Message; }
+        finally { _busy = false; }
     }
 
     private async Task CreateAsync()
     {
         _error = _info = null;
+        _busy = true;
         try
         {
             _create.Fields = JsonSerializer.Deserialize<List<FieldDefinition>>(_createFieldsJson, FactoryLabJson.Options) ?? [];
             var created = await Api.CreateTemplateAsync(_create);
-            _create = new();
+            _createOpen = false;
+            _info = $"已建立模板 {created.Template.Code}。";
             await LoadAsync();
             await SelectAsync(created.Template.Id);
         }
         catch (JsonException ex) { _error = $"JSON 格式錯誤：{ex.Message}"; }
         catch (Exception ex) { _error = ex.Message; }
+        finally { _busy = false; }
     }
 
     private async Task DeleteAsync(Guid id)
     {
         _error = null;
-        try { await Api.DeleteTemplateAsync(id); _selected = null; await LoadAsync(); }
+        try
+        {
+            await Api.DeleteTemplateAsync(id);
+            if (_selected?.Template.Id == id) _selected = null;
+            await LoadAsync();
+        }
         catch (Exception ex) { _error = ex.Message; }
     }
 }

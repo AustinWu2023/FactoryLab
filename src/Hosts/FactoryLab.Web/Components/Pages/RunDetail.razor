@@ -4,48 +4,83 @@
 @inject MonitoringClient Monitoring
 
 <PageTitle>Run @Id.ToString()[..8] · FactoryLab</PageTitle>
-<h1>Run <code>@Id.ToString()[..8]</code></h1>
+<PageHeader>
+    <Breadcrumb><a href="runs"><Icon Name="chevron-left" />模擬執行</a></Breadcrumb>
+    <Title>Run <span class="mono">@Id.ToString()[..8]</span></Title>
+    <Actions>
+        <LiveIndicator State="Monitoring.State" />
+        @if (_detail?.Run is { } run)
+        {
+            <StatusBadge Text="@run.Status.ToString()" />
+            @if (run.Status is SimulationRunStatus.Pending or SimulationRunStatus.Running)
+            {
+                <ConfirmButton Label="停止" IconName="stop" Prompt="停止此模擬？" Class="danger" OnConfirm="StopAsync" />
+            }
+        }
+    </Actions>
+</PageHeader>
 <ErrorBanner @bind-Message="_error" />
 
-@if (_detail is { } d)
+@if (_detail is null)
 {
-    var r = d.Run;
-    <div class="cards">
-        <div class="card">
-            <h3><StatusBadge Text="@r.Status.ToString()" /></h3>
-            <div class="small">建立 @r.CreatedAt.ToLocalTime().ToString("HH:mm:ss")・開始 @r.StartedAt?.ToLocalTime().ToString("HH:mm:ss")・結束 @r.EndedAt?.ToLocalTime().ToString("HH:mm:ss")</div>
-            <div class="small">最後 heartbeat @r.LastHeartbeatAt?.ToLocalTime().ToString("HH:mm:ss")</div>
-            @if (r.Error is not null) { <div class="banner error">@r.Error</div> }
-            @if (r.Status is SimulationRunStatus.Pending or SimulationRunStatus.Running)
-            {
-                <button class="danger" @onclick="StopAsync">停止</button>
-            }
-        </div>
-        <div class="card">
-            <h3>計數</h3>
-            @if (r.Counters is { } c)
-            {
-                <table class="kv">
-                    <tr><td>published</td><td class="num">@c.Published</td></tr>
-                    <tr><td>failed</td><td class="num">@c.Failed</td></tr>
-                    <tr><td>dropped（注入）</td><td class="num">@c.Dropped</td></tr>
-                    <tr><td>duplicated（注入）</td><td class="num">@c.Duplicated</td></tr>
-                    <tr><td>queue full dropped</td><td class="num">@c.QueueFullDropped</td></tr>
-                </table>
-            }
-        </div>
-        <div class="card">
-            <h3>設定快照</h3>
-            <div class="small">seed @d.Config.Seed・@d.Config.DurationSeconds s・engine @d.Config.EngineVersion</div>
-            <div class="small">@string.Join(", ", d.Config.Devices.Select(x => $"{x.DeviceCode} ({x.PublishIntervalMs} ms, QoS {x.Qos})"))</div>
-            <div class="small">@d.Config.Steps.Count 個劇本步驟</div>
-            <details><summary>完整 JSON</summary><pre>@JsonSerializer.Serialize(d.Config, Pretty)</pre></details>
+    @if (_error is null) { <Loading /> }
+}
+else
+{
+    var r = _detail.Run;
+    var d = _detail;
+
+    @if (r.Error is not null)
+    {
+        var failed = r.Status is SimulationRunStatus.Failed or SimulationRunStatus.Interrupted;
+        <div class="banner @(failed ? "error" : "info")"><span class="row"><Icon Name="@(failed ? "alert" : "info")" />@r.Error</span></div>
+    }
+
+    <div class="card">
+        <RunProgress Run="r" />
+        <div class="row wrap small muted" style="gap:1.25rem;margin-top:.75rem">
+            <span><Icon Name="clock" /> 建立 @r.CreatedAt.ToLocalTime().ToString("HH:mm:ss")</span>
+            <span>開始 @(r.StartedAt?.ToLocalTime().ToString("HH:mm:ss") ?? "—")</span>
+            <span>結束 @(r.EndedAt?.ToLocalTime().ToString("HH:mm:ss") ?? "—")</span>
+            <span>最後 heartbeat @(r.LastHeartbeatAt?.ToLocalTime().ToString("HH:mm:ss") ?? "—")</span>
         </div>
     </div>
+
+    var c = r.Counters;
+    <div class="stats">
+        <StatTile Label="已發送" IconName="send" Tone="ok"><Value>@(c?.Published.ToString("N0") ?? "—")</Value></StatTile>
+        <StatTile Label="發送失敗" IconName="alert" Tone="@(c?.Failed > 0 ? "bad" : null)"><Value>@(c?.Failed.ToString("N0") ?? "—")</Value></StatTile>
+        <StatTile Label="注入丟棄 / 重送" IconName="activity" Tone="warn">
+            <Value>@(c is null ? "—" : $"{c.Dropped:N0} / {c.Duplicated:N0}")</Value>
+            <Hint>劇本刻意注入</Hint>
+        </StatTile>
+        <StatTile Label="佇列滿丟棄" IconName="inbox" Tone="@(c?.QueueFullDropped > 0 ? "bad" : null)">
+            <Value>@(c?.QueueFullDropped.ToString("N0") ?? "—")</Value>
+            <Hint>非預期，代表 broker 跟不上</Hint>
+        </StatTile>
+    </div>
+
+    <details>
+        <summary><strong>設定快照</strong> <span class="muted">seed @d.Config.Seed・@d.Config.DurationSeconds s・engine @d.Config.EngineVersion・@d.Config.Devices.Count 台設備・@d.Config.Steps.Count 個劇本步驟</span></summary>
+        <div class="details-body">
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>設備</th><th class="num">間隔</th><th class="num">QoS</th></tr></thead>
+                    <tbody>
+                        @foreach (var x in d.Config.Devices)
+                        {
+                            <tr><td class="mono">@x.DeviceCode</td><td class="num">@x.PublishIntervalMs ms</td><td class="num">@x.Qos</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <details><summary>完整 JSON</summary><pre>@JsonSerializer.Serialize(d.Config, Pretty)</pre></details>
+        </div>
+    </details>
 }
 
-<h2>設備即時狀態 <span class="muted small">（SignalR：@Monitoring.State）</span></h2>
-<SnapshotGrid Snapshots="Monitoring.Snapshots" />
+<h2>設備即時狀態</h2>
+<SnapshotGrid Snapshots="Monitoring.Snapshots" Live="_detail?.Run.EndedAt is null" />
 
 @code {
     private static readonly JsonSerializerOptions Pretty = new(FactoryLabJson.Options) { WriteIndented = true };
@@ -61,7 +96,7 @@
         Monitoring.RunStatusChanged += OnRunStatus;
         await LoadAsync();
         await Monitoring.StartAsync(Id);
-        // Counters also arrive via progress events; a slow poll keeps heartbeat time fresh.
+        // Counters also arrive via progress events; a slow poll keeps heartbeat time and the progress bar fresh.
         _timer = new Timer(_ => InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); }), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
     }
 

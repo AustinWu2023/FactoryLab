@@ -3,56 +3,113 @@
 @inject FactoryLabApiClient Api
 @inject MonitoringClient Monitoring
 
-<PageTitle>Dashboard · FactoryLab</PageTitle>
-<h1>Dashboard</h1>
+<PageTitle>總覽 · FactoryLab</PageTitle>
+<PageHeader Subtitle="Worker、模擬執行與設備即時狀態一覽">
+    <Title>總覽</Title>
+    <Actions>
+        <LiveIndicator State="Monitoring.State" />
+        @if (_active is null) { <a class="button" href="runs"><Icon Name="play" />啟動模擬</a> }
+    </Actions>
+</PageHeader>
 <ErrorBanner @bind-Message="_error" />
 
-<div class="cards">
-    <div class="card">
-        <h3>Worker</h3>
-        @if (_workers.Count == 0) { <p class="muted">尚未收到 Worker heartbeat。</p> }
-        @foreach (var w in _workers)
-        {
-            var alive = DateTimeOffset.UtcNow - w.LastSeenAt < TimeSpan.FromSeconds(30);
-            <div><StatusBadge Text="@(alive ? "Connected" : "Disconnected")" /> @w.WorkerId</div>
-            <div class="muted small">最後 heartbeat：@w.LastSeenAt.ToLocalTime().ToString("HH:mm:ss")</div>
-        }
-        <div class="muted small">即時連線：@Monitoring.State</div>
-    </div>
-    <div class="card">
-        <h3>目前執行</h3>
-        @if (_active is null)
-        {
-            <p class="muted">沒有執行中的模擬。</p>
-            <a class="button" href="runs">啟動模擬</a>
-        }
-        else
-        {
-            <div><StatusBadge Text="@_active.Status.ToString()" /> <a href="runs/@_active.Id">@_active.Id.ToString()[..8]</a></div>
-            <div class="muted small">@_active.DeviceCount 台設備・@_active.DurationSeconds 秒・seed @_active.Seed</div>
-            @if (_active.Counters is { } c)
-            {
-                <div class="small">published @c.Published ・ failed @c.Failed ・ dropped @c.Dropped ・ dup @c.Duplicated</div>
-            }
-            <button class="danger" disabled="@(_active.Status == SimulationRunStatus.Stopping)" @onclick="StopAsync">停止</button>
-        }
-    </div>
-</div>
+@if (_loading)
+{
+    <Loading />
+}
+else
+{
+    var snapshots = Monitoring.Snapshots;
+    var aliveWorkers = _workers.Count(IsAlive);
+    var alarms = _active is null ? 0 : snapshots.Count(s => s.Status is "Alarm" || s.Connection is "Disconnected");
 
-<h2>設備即時狀態</h2>
-<SnapshotGrid Snapshots="Monitoring.Snapshots" />
+    <div class="stats">
+        <StatTile Label="Worker" IconName="server" Tone="@(aliveWorkers > 0 ? "ok" : "bad")">
+            <Value>@aliveWorkers / @_workers.Count</Value>
+            <Hint>@(aliveWorkers > 0 ? "上線中" : "未收到 heartbeat")</Hint>
+        </StatTile>
+        <StatTile Label="目前執行" IconName="play" Tone="@(_active is null ? null : "ok")">
+            <Value>@(_active is null ? "閒置" : "執行中")</Value>
+            <Hint>@(_active is null ? "沒有執行中的模擬" : $"{_active.DeviceCount} 台設備")</Hint>
+        </StatTile>
+        <StatTile Label="已發送訊息" IconName="send">
+            <Value>@(_active?.Counters?.Published.ToString("N0") ?? "—")</Value>
+            <Hint>@(_active?.Counters is { } c ? $"失敗 {c.Failed:N0}・丟棄 {c.Dropped:N0}" : "本次執行")</Hint>
+        </StatTile>
+        <StatTile Label="異常設備" IconName="alert" Tone="@(alarms > 0 ? "bad" : null)">
+            <Value>@alarms</Value>
+            <Hint>@(_active is null ? "目前無執行" : $"警報或斷線 / 共 {snapshots.Count} 台")</Hint>
+        </StatTile>
+    </div>
+
+    <div class="split wide-left">
+        <div class="card mb-0">
+            <div class="card-header">
+                <h3><Icon Name="activity" />目前執行</h3>
+                @if (_active is not null) { <StatusBadge Text="@_active.Status.ToString()" /> }
+            </div>
+            @if (_active is null)
+            {
+                <EmptyState Title="沒有執行中的模擬" IconName="play">
+                    <ChildContent>選擇設備與劇本即可開始發送遙測。</ChildContent>
+                    <Actions><a class="button" href="runs"><Icon Name="play" />啟動模擬</a></Actions>
+                </EmptyState>
+            }
+            else
+            {
+                <RunProgress Run="_active" />
+                <div class="row space wrap" style="margin-top:1rem">
+                    <span class="small muted">
+                        <a class="mono" href="runs/@_active.Id">@_active.Id.ToString()[..8]</a>・seed @_active.Seed
+                    </span>
+                    <span class="row">
+                        <a class="button secondary small" href="runs/@_active.Id">檢視詳情</a>
+                        <button class="danger small" disabled="@(_active.Status == SimulationRunStatus.Stopping)" @onclick="StopAsync"><Icon Name="stop" />停止</button>
+                    </span>
+                </div>
+            }
+        </div>
+
+        <div class="card mb-0">
+            <div class="card-header"><h3><Icon Name="server" />Worker</h3></div>
+            @if (_workers.Count == 0)
+            {
+                <EmptyState Title="尚未收到 Worker heartbeat" IconName="server">請確認 Simulation Worker 已啟動並連上 RabbitMQ。</EmptyState>
+            }
+            else
+            {
+                <table class="kv">
+                    @foreach (var w in _workers)
+                    {
+                        <tr>
+                            <td><StatusBadge Text="@(IsAlive(w) ? "Connected" : "Disconnected")" /> <span class="mono">@w.WorkerId</span></td>
+                            <td class="num small">@w.LastSeenAt.ToLocalTime().ToString("HH:mm:ss")</td>
+                        </tr>
+                    }
+                </table>
+            }
+        </div>
+    </div>
+
+    <h2>設備即時狀態 @if (_active is null && snapshots.Count > 0) { <span class="muted small">（目前無執行，顯示最後一次收到的資料）</span> }</h2>
+    <SnapshotGrid Snapshots="snapshots" Live="_active is not null" />
+}
 
 @code {
     private string? _error;
+    private bool _loading = true;
     private List<WorkerStatusDto> _workers = [];
     private SimulationRunDto? _active;
     private Timer? _timer;
+
+    private static bool IsAlive(WorkerStatusDto w) => DateTimeOffset.UtcNow - w.LastSeenAt < TimeSpan.FromSeconds(30);
 
     protected override async Task OnInitializedAsync()
     {
         Monitoring.Changed += OnChanged;
         Monitoring.RunStatusChanged += OnRunStatus;
         await RefreshAsync();
+        _loading = false;
         await Monitoring.StartAsync(null);
         _timer = new Timer(_ => InvokeAsync(RefreshAsync), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
     }

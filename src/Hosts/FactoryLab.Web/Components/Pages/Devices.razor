@@ -1,84 +1,156 @@
 @page "/devices"
 @inject FactoryLabApiClient Api
 
-<PageTitle>Devices · FactoryLab</PageTitle>
-<h1>Devices</h1>
+<PageTitle>設備 · FactoryLab</PageTitle>
+<PageHeader Subtitle="虛擬 CNC / PLC / Sensor 設備，每台設備以獨立 MQTT client 發送遙測。">
+    <Title>設備</Title>
+    <Actions>
+        @if (!_formOpen) { <button @onclick="New"><Icon Name="plus" />新增設備</button> }
+    </Actions>
+</PageHeader>
 <ErrorBanner @bind-Message="_error" />
+<InfoBanner @bind-Message="_info" />
 
-<div class="card">
-    <h3>@(_editingId is null ? "新增設備" : "編輯設備")</h3>
-    <div class="grid-form">
-        <label>代碼<input @bind="_form.Code" placeholder="CNC-002" /></label>
-        <label>名稱<input @bind="_form.Name" /></label>
-        <label>類型
-            <select @bind="_form.Type">
+@if (_formOpen)
+{
+    <div class="card highlight">
+        <div class="card-header">
+            <h3><Icon Name="@(_editingId is null ? "plus" : "edit")" />@(_editingId is null ? "新增設備" : $"編輯設備 {_form.Code}")</h3>
+            <button class="ghost icon-only" aria-label="關閉" @onclick="Reset"><Icon Name="close" /></button>
+        </div>
+
+        <div class="form-section">基本資料</div>
+        <div class="grid-form">
+            <label>代碼<input @bind="_form.Code" placeholder="CNC-002" /></label>
+            <label>名稱<input @bind="_form.Name" /></label>
+            <label>類型
+                <select @bind="_form.Type">
+                    @foreach (var t in Enum.GetValues<DeviceType>()) { <option value="@t">@t</option> }
+                </select>
+            </label>
+            <label>工作站
+                <select @bind="_form.StationId">
+                    <option value="@Guid.Empty">（選擇工作站）</option>
+                    @foreach (var s in _stations) { <option value="@s.Id">@s.Label</option> }
+                </select>
+                @if (_stations.Count == 0) { <span class="hint">尚無工作站，請先到「工廠與產線」建立。</span> }
+            </label>
+            <label>模板版本
+                <select @bind="_form.TemplateVersionId">
+                    <option value="@Guid.Empty">（選擇模板）</option>
+                    @foreach (var t in _templates.Where(t => t.DeviceType == _form.Type))
+                    {
+                        <option value="@t.LatestVersionId">@t.Code v@(t.LatestVersion)（最新）</option>
+                    }
+                </select>
+                <span class="hint">只列出與類型相符的模板。</span>
+            </label>
+            <label class="check" style="align-self:end"><input type="checkbox" @bind="_form.Enabled" /> 啟用此設備</label>
+        </div>
+
+        <div class="form-section">發布設定</div>
+        <div class="grid-form">
+            <label>發布間隔 (ms)<input type="number" step="100" min="100" @bind="_form.PublishIntervalMs" /><span class="hint">需為 100 ms 的倍數</span></label>
+            <label>QoS
+                <select @bind="_form.Qos">
+                    <option value="0">0（最多一次）</option>
+                    <option value="1">1（至少一次）</option>
+                </select>
+                <span class="hint">RabbitMQ MQTT 不支援 QoS 2</span>
+            </label>
+            <label style="grid-column: span 2">Topic 範本<input class="mono" @bind="_form.TopicTemplate" placeholder="factory/{factoryId}/{lineId}/{deviceId}" /></label>
+        </div>
+
+        <div class="form-section">生產參數</div>
+        <div class="grid-form">
+            <label>加工週期 (ms)<input type="number" step="100" min="100" @bind="_form.CycleTimeMs" /></label>
+            <label>每週期件數<input type="number" min="0" @bind="_form.PartsPerCycle" /></label>
+            <label>目標件數<input type="number" min="1" @bind="_form.TargetPartCount" placeholder="不限" /></label>
+        </div>
+
+        <div class="form-actions">
+            <button disabled="@_busy" @onclick="SaveAsync">@if (_busy) { <span class="spinner"></span> } @(_editingId is null ? "新增設備" : "儲存變更")</button>
+            <button class="secondary" @onclick="Reset">取消</button>
+        </div>
+    </div>
+}
+
+<div class="card flush">
+    <div class="card-header">
+        <div class="row wrap">
+            <div class="search"><Icon Name="search" /><input placeholder="搜尋代碼、名稱或工作站" aria-label="搜尋設備" @bind="_query" @bind:event="oninput" /></div>
+            <select aria-label="依類型篩選" @bind="_typeFilter">
+                <option value="">全部類型</option>
                 @foreach (var t in Enum.GetValues<DeviceType>()) { <option value="@t">@t</option> }
             </select>
-        </label>
-        <label>工作站
-            <select @bind="_form.StationId">
-                <option value="@Guid.Empty">（選擇）</option>
-                @foreach (var s in _stations) { <option value="@s.Id">@s.Label</option> }
-            </select>
-        </label>
-        <label>模板版本
-            <select @bind="_form.TemplateVersionId">
-                <option value="@Guid.Empty">（選擇）</option>
-                @foreach (var t in _templates.Where(t => t.DeviceType == _form.Type))
-                {
-                    <option value="@t.LatestVersionId">@t.Code v@(t.LatestVersion)（最新）</option>
-                }
-            </select>
-        </label>
-        <label>發布間隔 (ms)<input type="number" step="100" min="100" @bind="_form.PublishIntervalMs" /></label>
-        <label>QoS
-            <select @bind="_form.Qos">
-                <option value="0">0（最多一次）</option>
-                <option value="1">1（至少一次）</option>
-            </select>
-        </label>
-        <label>加工週期 (ms)<input type="number" step="100" min="100" @bind="_form.CycleTimeMs" /></label>
-        <label>每週期件數<input type="number" min="0" @bind="_form.PartsPerCycle" /></label>
-        <label>目標件數（可空）<input type="number" min="1" @bind="_form.TargetPartCount" /></label>
-        <label>Topic 範本<input @bind="_form.TopicTemplate" placeholder="factory/{factoryId}/{lineId}/{deviceId}" /></label>
-        <label class="check"><input type="checkbox" @bind="_form.Enabled" /> 啟用</label>
+        </div>
+        <span class="muted small">@Filtered.Count() / @_devices.Count 台</span>
     </div>
-    <p class="muted small">QoS 2 不提供：RabbitMQ MQTT 不支援。發布間隔需為 100 ms 的倍數。</p>
-    <button @onclick="SaveAsync">@(_editingId is null ? "新增" : "儲存")</button>
-    @if (_editingId is not null) { <button class="secondary" @onclick="Reset">取消</button> }
-</div>
 
-<table class="table">
-    <thead><tr><th>代碼</th><th>名稱</th><th>類型</th><th>工作站</th><th>間隔</th><th>QoS</th><th>狀態</th><th></th></tr></thead>
-    <tbody>
-        @foreach (var d in _devices)
-        {
-            <tr>
-                <td><strong>@d.Code</strong></td>
-                <td>@d.Name</td>
-                <td>@d.Type</td>
-                <td>@(_stations.FirstOrDefault(s => s.Id == d.StationId)?.Label ?? d.StationId.ToString()[..8])</td>
-                <td class="num">@d.PublishIntervalMs ms</td>
-                <td class="num">@d.Qos</td>
-                <td><StatusBadge Text="@(d.Enabled ? "Running" : "Disabled")" /></td>
-                <td class="actions">
-                    <button class="link" @onclick="() => Edit(d)">編輯</button>
-                    <button class="link danger" @onclick="() => DeleteAsync(d.Id)">刪除</button>
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
+    @if (_loading)
+    {
+        <Loading />
+    }
+    else if (_devices.Count == 0)
+    {
+        <EmptyState Title="尚未建立設備" IconName="device">
+            <ChildContent>設備需要指定工作站與模板版本。</ChildContent>
+            <Actions><button @onclick="New"><Icon Name="plus" />新增設備</button></Actions>
+        </EmptyState>
+    }
+    else if (!Filtered.Any())
+    {
+        <EmptyState Title="沒有符合條件的設備" IconName="search" />
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>代碼</th><th>名稱</th><th>類型</th><th>工作站</th><th class="num">間隔</th><th class="num">QoS</th><th>狀態</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var d in Filtered)
+                    {
+                        <tr class="@(d.Id == _editingId ? "selected" : "")" @key="d.Id">
+                            <td><strong class="mono">@d.Code</strong></td>
+                            <td>@d.Name</td>
+                            <td><span class="tag">@d.Type</span></td>
+                            <td class="mono small">@StationLabel(d)</td>
+                            <td class="num">@d.PublishIntervalMs ms</td>
+                            <td class="num">@d.Qos</td>
+                            <td><StatusBadge Text="@(d.Enabled ? "Enabled" : "Disabled")" /></td>
+                            <td class="actions">
+                                <button class="link" @onclick="() => Edit(d)"><Icon Name="edit" />編輯</button>
+                                <ConfirmButton Prompt="@($"刪除 {d.Code}？")" OnConfirm="() => DeleteAsync(d.Id)" />
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
 
 @code {
     private sealed record StationOption(Guid Id, string Label);
 
-    private string? _error;
+    private string? _error, _info;
+    private bool _loading = true, _busy, _formOpen;
     private List<DeviceDto> _devices = [];
     private List<TemplateDto> _templates = [];
     private List<StationOption> _stations = [];
     private Guid? _editingId;
     private UpsertDeviceRequest _form = new();
+    private string _query = "";
+    private string _typeFilter = "";
+
+    private string StationLabel(DeviceDto d) => _stations.FirstOrDefault(s => s.Id == d.StationId)?.Label ?? d.StationId.ToString()[..8];
+
+    private IEnumerable<DeviceDto> Filtered => _devices
+        .Where(d => _typeFilter == "" || d.Type.ToString() == _typeFilter)
+        .Where(d => string.IsNullOrWhiteSpace(_query)
+            || d.Code.Contains(_query, StringComparison.OrdinalIgnoreCase)
+            || d.Name.Contains(_query, StringComparison.OrdinalIgnoreCase)
+            || StationLabel(d).Contains(_query, StringComparison.OrdinalIgnoreCase));
 
     protected override async Task OnInitializedAsync()
     {
@@ -91,6 +163,7 @@
         }
         catch (Exception ex) { _error = ex.Message; }
         await LoadAsync();
+        _loading = false;
     }
 
     private async Task LoadAsync()
@@ -99,9 +172,13 @@
         catch (Exception ex) { _error = ex.Message; }
     }
 
+    private void New() { _editingId = null; _form = new(); _formOpen = true; _info = null; }
+
     private void Edit(DeviceDto d)
     {
         _editingId = d.Id;
+        _formOpen = true;
+        _info = null;
         _form = new UpsertDeviceRequest
         {
             StationId = d.StationId, TemplateVersionId = d.TemplateVersionId, Code = d.Code, Name = d.Name, Type = d.Type, Enabled = d.Enabled,
@@ -110,25 +187,35 @@
         };
     }
 
-    private void Reset() { _editingId = null; _form = new(); }
+    private void Reset() { _editingId = null; _form = new(); _formOpen = false; }
 
     private async Task SaveAsync()
     {
         _error = null;
+        _busy = true;
         try
         {
+            var code = _form.Code;
+            var updating = _editingId is not null;
             if (_editingId is { } id) await Api.UpdateDeviceAsync(id, _form);
             else await Api.CreateDeviceAsync(_form);
             Reset();
+            _info = updating ? $"已更新設備 {code}。" : $"已新增設備 {code}。";
             await LoadAsync();
         }
         catch (Exception ex) { _error = ex.Message; }
+        finally { _busy = false; }
     }
 
     private async Task DeleteAsync(Guid id)
     {
         _error = null;
-        try { await Api.DeleteDeviceAsync(id); await LoadAsync(); }
+        try
+        {
+            await Api.DeleteDeviceAsync(id);
+            if (_editingId == id) Reset();
+            await LoadAsync();
+        }
         catch (Exception ex) { _error = ex.Message; }
     }
 }
