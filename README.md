@@ -258,13 +258,24 @@ Worker 重啟不續跑；保證為「至少一次 + 冪等處理」，不是 exa
 dotnet test tests/FactoryLab.UnitTests          # 快速
 dotnet test tests/FactoryLab.ArchitectureTests  # 快速
 dotnet test tests/FactoryLab.IntegrationTests   # 需要 Docker（Testcontainers）
+scripts/smoke-test.sh                           # 對已啟動的 docker compose stack 做煙霧測試（需 curl、jq）
 ```
 
-CI（`.github/workflows/ci.yml`）不執行負載測試：
+煙霧測試會檢查 API ready、Web、Worker heartbeat、demo 設備，並啟動一個 10 秒的模擬，確認它 `Completed`、有發送訊息且資料經 MQTT 進到監控。可傳入其他位址：`scripts/smoke-test.sh http://127.0.0.1:5080 http://127.0.0.1:5081`。
+
+CI（`.github/workflows/ci.yml`）不執行負載測試。PR 一律觸發；push 只在 `main` 觸發；同一個 PR 有新 commit 時會取消舊的 run：
 
 ```mermaid
 flowchart LR
-    push(["push / PR"]) --> fast["build-and-fast-tests<br/>Unit + Architecture"]
+    pr(["PR / push main"]) --> fast["build-and-fast-tests<br/>Unit + Architecture"]
     fast --> integ["integration-tests<br/>Testcontainers"]
     fast --> img["docker-images<br/>compose build"]
+    fast --> smoke["smoke-test<br/>compose up + smoke-test.sh<br/>（僅 → staging / main）"]
+    pr --> flow["promotion-flow<br/>dev → staging → main"]
 ```
+
+| 目標分支 | 必要檢查 |
+|---|---|
+| `dev` | Build + unit/architecture tests、Integration tests、Docker images build |
+| `staging` | 上述三項 + Smoke test (docker compose) + Promotion flow（只接受來自 `dev`） |
+| `main` | 上述三項 + Smoke test (docker compose) + Promotion flow（只接受來自 `staging`） |

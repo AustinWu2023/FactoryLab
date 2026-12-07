@@ -31,7 +31,9 @@
 - [ ] OPC UA / Modbus adapters、工單/製程模擬、資料重播。
 
 ## 分支與合併流程
-- `dev`（預設）→ `staging` → `main`，三個分支皆受保護：只能透過 PR 合併，且 CI 三個 job 必須全部通過、分支需與目標同步。
+- `dev`（預設）→ `staging` → `main`，三個分支皆受保護：只能透過 PR 合併，分支需與目標同步，必要檢查需全部通過。
+- `dev`：Build + unit/architecture tests、Integration tests、Docker images build。
+- `staging` / `main`：另加 Smoke test (docker compose)（`scripts/smoke-test.sh` 對實際 image 做端對端檢查）與 Promotion flow（`staging` 只接受來自 `dev`、`main` 只接受來自 `staging` 的 PR）。
 
 ## 已知限制 / 待辦
 - Blazor UI 需以瀏覽器人工驗證；建議補 Playwright 測試。
