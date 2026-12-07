@@ -1,0 +1,31 @@
+@* Two-step destructive action: the first click asks, the second confirms. Avoids accidental deletes without a modal. *@
+@if (_asking)
+{
+    <span class="confirm" role="group">
+        @Prompt
+        <button class="small danger" disabled="@_busy" @onclick="ConfirmAsync">@if (_busy) { <span class="spinner"></span> } 確定</button>
+        <button class="small ghost" disabled="@_busy" @onclick="() => _asking = false">取消</button>
+    </span>
+}
+else
+{
+    <button class="@Class" title="@Label" @onclick="() => _asking = true"><Icon Name="@IconName" />@if (!IconOnly) { @Label }</button>
+}
+
+@code {
+    [Parameter] public string Label { get; set; } = "刪除";
+    [Parameter] public string Prompt { get; set; } = "確定刪除？";
+    [Parameter] public string Class { get; set; } = "link danger";
+    [Parameter] public bool IconOnly { get; set; }
+    [Parameter] public string IconName { get; set; } = "trash";
+    [Parameter, EditorRequired] public EventCallback OnConfirm { get; set; }
+
+    private bool _asking, _busy;
+
+    private async Task ConfirmAsync()
+    {
+        _busy = true;
+        try { await OnConfirm.InvokeAsync(); }
+        finally { _busy = false; _asking = false; }
+    }
+}

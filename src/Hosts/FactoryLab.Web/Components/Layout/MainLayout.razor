@@ -1,16 +1,26 @@
 @inherits LayoutComponentBase
 
 <div class="shell">
-    <nav class="sidebar">
-        <div class="brand">FactoryLab</div>
-        <div class="tagline">虛擬工廠模擬與測試平台</div>
-        <NavLink href="" Match="NavLinkMatch.All">Dashboard</NavLink>
-        <NavLink href="factories">Factories</NavLink>
-        <NavLink href="devices">Devices</NavLink>
-        <NavLink href="templates">Templates</NavLink>
-        <NavLink href="scenarios">Scenarios</NavLink>
-        <NavLink href="runs">Simulation Runs</NavLink>
-        <div class="sidebar-foot">本機可信環境工具・未啟用驗證</div>
+    <nav class="sidebar" aria-label="主選單">
+        <a class="brand" href="">
+            <span class="brand-mark"><Icon Name="factory" /></span>
+            <span>
+                <span class="brand-name">FactoryLab</span><br />
+                <span class="brand-tagline">虛擬工廠模擬與測試平台</span>
+            </span>
+        </a>
+
+        <div class="nav-group">監控</div>
+        <NavLink class="nav-item" href="" Match="NavLinkMatch.All"><Icon Name="dashboard" />總覽</NavLink>
+        <NavLink class="nav-item" href="runs"><Icon Name="play" />模擬執行</NavLink>
+
+        <div class="nav-group">設定</div>
+        <NavLink class="nav-item" href="factories"><Icon Name="factory" />工廠與產線</NavLink>
+        <NavLink class="nav-item" href="devices"><Icon Name="device" />設備</NavLink>
+        <NavLink class="nav-item" href="templates"><Icon Name="template" />設備模板</NavLink>
+        <NavLink class="nav-item" href="scenarios"><Icon Name="scenario" />測試劇本</NavLink>
+
+        <div class="sidebar-foot"><Icon Name="shield" /><span>本機可信環境工具<br />未啟用身分驗證</span></div>
     </nav>
     <main class="content">
         @Body

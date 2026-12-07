@@ -5,7 +5,7 @@
 ## Phase 0 — Scaffold
 - [x] 確認 SDK 與套件版本；建立 Solution、projects、DI、README、ADR。（SDK 10.0.404，見 ADR-0001）
 - [x] Docker Compose、RabbitMQ MQTT plugin、PostgreSQL、健康檢查。（`docker compose up -d --build` 實測 5 個服務正常）
-- [x] GitHub Actions restore/build/test、基本架構測試。（workflow 已撰寫；**尚未在 GitHub 上實際執行**，因未推送遠端）
+- [x] GitHub Actions restore/build/test、基本架構測試。（GitHub Actions 已實際執行，3 個 job 全數通過：[run 47817716014](https://github.com/AustinWu2023/FactoryLab/actions/runs/47817716014)）
 
 ## Phase 1 — 核心模擬器
 - [x] Factory / Device / Template 模組及 migration。
@@ -30,9 +30,11 @@
 - [ ] 多 Worker、lease/ownership、checkpoint、故障轉移。
 - [ ] OPC UA / Modbus adapters、工單/製程模擬、資料重播。
 
+## 分支與合併流程
+- `dev`（預設）→ `staging` → `main`，三個分支皆受保護：只能透過 PR 合併，且 CI 三個 job 必須全部通過、分支需與目標同步。
+
 ## 已知限制 / 待辦
 - Blazor UI 需以瀏覽器人工驗證；建議補 Playwright 測試。
-- CI workflow 尚未在 GitHub Actions 上實際跑過。
 - 負載測試未執行（100 台設備 × 100 ms 的實際吞吐量與資源使用尚未量測）。
 - Worker 冪等僅限同一程序記憶體（ADR-0004 / ADR-0006）。
 - 自訂非四層結構的 topicTemplate 不會進入監控（ADR-0003）。

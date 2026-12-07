@@ -1,5 +1,10 @@
-﻿@page "/not-found"
+@page "/not-found"
 @layout MainLayout
 
-<h3>Not Found</h3>
-<p>Sorry, the content you are looking for does not exist.</p>
+<PageTitle>找不到頁面 · FactoryLab</PageTitle>
+<div class="card">
+    <EmptyState Title="找不到頁面" IconName="search">
+        <ChildContent>您要找的內容不存在或已被移除。</ChildContent>
+        <Actions><a class="button" href="">回到總覽</a></Actions>
+    </EmptyState>
+</div>
