@@ -1,0 +1,17 @@
+<div class="stat @Tone">
+    <div class="stat-icon"><Icon Name="@IconName" /></div>
+    <div>
+        <div class="stat-label">@Label</div>
+        <div class="stat-value">@Value</div>
+        @if (Hint is not null) { <div class="stat-hint">@Hint</div> }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public RenderFragment Value { get; set; } = default!;
+    [Parameter] public RenderFragment? Hint { get; set; }
+    [Parameter] public string IconName { get; set; } = "activity";
+    /// <summary>ok | warn | bad | empty (accent).</summary>
+    [Parameter] public string? Tone { get; set; }
+}

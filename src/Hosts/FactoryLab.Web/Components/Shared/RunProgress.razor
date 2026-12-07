@@ -1,0 +1,25 @@
+@* Elapsed-time progress for a run, computed from StartedAt/EndedAt against the configured duration. *@
+@{
+    var elapsed = Elapsed;
+    var pct = Run.DurationSeconds <= 0 ? 0 : Math.Clamp(elapsed / Run.DurationSeconds * 100, 0, 100);
+    var state = Run.Status == SimulationRunStatus.Completed ? "done" : Run.EndedAt is not null ? "halted" : "";
+}
+<div class="progress @state" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@((int)pct)">
+    <span style="width:@(pct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></span>
+</div>
+<div class="progress-meta">
+    <span>@(Run.StartedAt is null ? "等待 Worker 接手…" : $"{Fmt(elapsed)} / {Fmt(Run.DurationSeconds)}")</span>
+    <span>@((int)pct)%</span>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SimulationRunDto Run { get; set; } = default!;
+
+    private double Elapsed => Run.StartedAt is { } s ? ((Run.EndedAt ?? DateTimeOffset.UtcNow) - s).TotalSeconds : 0;
+
+    private static string Fmt(double seconds)
+    {
+        var t = TimeSpan.FromSeconds(Math.Max(0, seconds));
+        return t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
+    }
+}

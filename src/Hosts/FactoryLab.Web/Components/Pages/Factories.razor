@@ -1,57 +1,78 @@
 @page "/factories"
 @inject FactoryLabApiClient Api
 
-<PageTitle>Factories · FactoryLab</PageTitle>
-<h1>Factories</h1>
+<PageTitle>工廠與產線 · FactoryLab</PageTitle>
+<PageHeader Subtitle="工廠 → 產線 → 工作站的階層結構；代碼會出現在 MQTT topic 中。">
+    <Title>工廠與產線</Title>
+</PageHeader>
 <ErrorBanner @bind-Message="_error" />
 
 <div class="card">
-    <h3>新增工廠</h3>
+    <div class="card-header"><h3><Icon Name="plus" />新增工廠</h3></div>
     <div class="form-row">
-        <input placeholder="代碼（例如 F2）" @bind="_newFactory.Code" />
-        <input placeholder="名稱" @bind="_newFactory.Name" />
-        <button @onclick="CreateFactoryAsync">新增</button>
+        <input placeholder="代碼（例如 F2）" aria-label="工廠代碼" @bind="_newFactory.Code" />
+        <input placeholder="名稱" aria-label="工廠名稱" @bind="_newFactory.Name" />
+        <button disabled="@_busy" @onclick="CreateFactoryAsync"><Icon Name="plus" />新增工廠</button>
     </div>
-    <p class="muted small">代碼會出現在 MQTT topic 中：只允許英數字、- 與 _。</p>
+    <p class="muted small mb-0">代碼只允許英數字、<code>-</code> 與 <code>_</code>。</p>
 </div>
 
-@foreach (var f in _factories)
+@if (_loading)
 {
-    <div class="card">
-        <div class="row space">
-            <h3>@f.Code — @f.Name</h3>
-            <button class="danger small" @onclick="() => RunAsync(() => Api.DeleteFactoryAsync(f.Id))">刪除工廠</button>
-        </div>
-        @foreach (var l in f.Lines)
-        {
-            <div class="nested">
-                <div class="row space">
-                    <strong>產線 @l.Code — @l.Name</strong>
-                    <button class="danger small" @onclick="() => RunAsync(() => Api.DeleteLineAsync(l.Id))">刪除產線</button>
-                </div>
-                <ul>
-                    @foreach (var s in l.Stations)
-                    {
-                        <li>工作站 @s.Code — @s.Name <button class="link" @onclick="() => RunAsync(() => Api.DeleteStationAsync(s.Id))">刪除</button></li>
-                    }
-                </ul>
-                <div class="form-row">
-                    <input placeholder="工作站代碼" @bind="Station(l.Id).Code" />
-                    <input placeholder="名稱" @bind="Station(l.Id).Name" />
-                    <button class="small" @onclick="() => RunAsync(() => Api.CreateStationAsync(l.Id, Station(l.Id)))">新增工作站</button>
-                </div>
+    <Loading />
+}
+else if (_factories.Count == 0)
+{
+    <div class="card"><EmptyState Title="尚未建立工廠" IconName="factory">從上方建立第一座工廠，再加入產線與工作站。</EmptyState></div>
+}
+else
+{
+    @foreach (var f in _factories)
+    {
+        <div class="card" @key="f.Id">
+            <div class="card-header">
+                <h3><Icon Name="factory" /><span class="mono">@f.Code</span> @f.Name
+                    <span class="tag">@f.Lines.Count 條產線</span></h3>
+                <ConfirmButton Label="刪除工廠" Prompt="刪除此工廠？" Class="small secondary" OnConfirm="() => RunAsync(() => Api.DeleteFactoryAsync(f.Id))" />
             </div>
-        }
-        <div class="form-row">
-            <input placeholder="產線代碼" @bind="Line(f.Id).Code" />
-            <input placeholder="名稱" @bind="Line(f.Id).Name" />
-            <button class="small" @onclick="() => RunAsync(() => Api.CreateLineAsync(f.Id, Line(f.Id)))">新增產線</button>
+
+            @foreach (var l in f.Lines)
+            {
+                <div class="tree-line" @key="l.Id">
+                    <div class="tree-line-head">
+                        <strong class="row"><Icon Name="line" /><span class="mono">@l.Code</span> @l.Name</strong>
+                        <ConfirmButton Label="刪除產線" Prompt="刪除此產線？" OnConfirm="() => RunAsync(() => Api.DeleteLineAsync(l.Id))" />
+                    </div>
+                    <div class="stations">
+                        @if (l.Stations.Count == 0) { <span class="muted small">尚無工作站</span> }
+                        @foreach (var s in l.Stations)
+                        {
+                            <span class="station-chip" @key="s.Id">
+                                <span class="mono">@s.Code</span> @s.Name
+                                <ConfirmButton IconOnly="true" Label="刪除工作站" Prompt="刪除？" OnConfirm="() => RunAsync(() => Api.DeleteStationAsync(s.Id))" />
+                            </span>
+                        }
+                    </div>
+                    <div class="inline-add">
+                        <input placeholder="工作站代碼" aria-label="工作站代碼" @bind="Station(l.Id).Code" />
+                        <input placeholder="工作站名稱" aria-label="工作站名稱" @bind="Station(l.Id).Name" />
+                        <button class="small secondary" disabled="@_busy" @onclick="() => RunAsync(() => Api.CreateStationAsync(l.Id, Station(l.Id)))"><Icon Name="plus" />工作站</button>
+                    </div>
+                </div>
+            }
+
+            <div class="inline-add" style="margin-top:.75rem">
+                <input placeholder="產線代碼" aria-label="產線代碼" @bind="Line(f.Id).Code" />
+                <input placeholder="產線名稱" aria-label="產線名稱" @bind="Line(f.Id).Name" />
+                <button class="small" disabled="@_busy" @onclick="() => RunAsync(() => Api.CreateLineAsync(f.Id, Line(f.Id)))"><Icon Name="plus" />新增產線</button>
+            </div>
         </div>
-    </div>
+    }
 }
 
 @code {
     private string? _error;
+    private bool _loading = true, _busy;
     private List<FactoryDetailDto> _factories = [];
     private CreateFactoryRequest _newFactory = new();
     private readonly Dictionary<Guid, CreateLineRequest> _lines = [];
@@ -60,7 +81,11 @@
     private CreateLineRequest Line(Guid id) => _lines.TryGetValue(id, out var r) ? r : _lines[id] = new();
     private CreateStationRequest Station(Guid id) => _stations.TryGetValue(id, out var r) ? r : _stations[id] = new();
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        _loading = false;
+    }
 
     private async Task LoadAsync()
     {
@@ -81,8 +106,10 @@
     private async Task RunAsync(Func<Task> action)
     {
         _error = null;
+        _busy = true;
         try { await action(); _lines.Clear(); _stations.Clear(); }
         catch (Exception ex) { _error = ex.Message; }
+        finally { _busy = false; }
         await LoadAsync();
     }
 }

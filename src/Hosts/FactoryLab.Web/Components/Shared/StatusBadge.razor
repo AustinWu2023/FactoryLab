@@ -1,13 +1,40 @@
-<span class="badge @Css">@Text</span>
+@if (!string.IsNullOrEmpty(Text))
+{
+    <span class="badge @Tone @(IsLive ? "live" : "")" title="@Text"><span class="dot"></span>@Label</span>
+}
 
 @code {
     [Parameter, EditorRequired] public string? Text { get; set; }
 
-    private string Css => Text switch
+    public static string ToneOf(string? text) => text switch
     {
-        "Running" or "Connected" or "Completed" => "ok",
-        "Pending" or "Stopping" or "Connecting" or "Idle" or "Maintenance" => "warn",
+        "Running" or "Connected" or "Completed" or "Enabled" => "ok",
+        "Pending" or "Stopping" or "Connecting" or "Reconnecting" or "Idle" or "Maintenance" => "warn",
         "Failed" or "Interrupted" or "Alarm" or "Disconnected" => "bad",
         _ => "neutral",
+    };
+
+    private string Tone => ToneOf(Text);
+    private bool IsLive => Text is "Running" or "Connected" or "Pending" or "Connecting" or "Reconnecting" or "Stopping";
+
+    private string Label => Text switch
+    {
+        "Running" => "執行中",
+        "Connected" => "已連線",
+        "Completed" => "已完成",
+        "Enabled" => "啟用",
+        "Disabled" => "停用",
+        "Pending" => "等待中",
+        "Stopping" => "停止中",
+        "Stopped" => "已停止",
+        "Connecting" => "連線中",
+        "Reconnecting" => "重新連線",
+        "Idle" => "閒置",
+        "Maintenance" => "保養中",
+        "Failed" => "失敗",
+        "Interrupted" => "已中斷",
+        "Alarm" => "警報",
+        "Disconnected" => "已斷線",
+        _ => Text!,
     };
 }

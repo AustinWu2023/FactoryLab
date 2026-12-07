@@ -1,28 +1,43 @@
 @if (Snapshots.Count == 0)
 {
-    <p class="muted">尚無設備資料。啟動模擬後，這裡會每秒更新最新狀態。</p>
+    <div class="card">
+        <EmptyState Title="尚無設備資料" IconName="activity">啟動模擬後，這裡會即時顯示每台設備的最新狀態與遙測值。</EmptyState>
+    </div>
 }
 else
 {
     <div class="cards">
         @foreach (var s in Snapshots)
         {
-            <div class="card device">
+            var tone = !Live ? "" : s.Connection == "Disconnected" ? "bad" : StatusBadge.ToneOf(s.Status);
+            <div class="card device-card @tone @(Live ? "" : "stale")" @key="s.DeviceKey">
                 <div class="row space">
-                    <strong>@s.DeviceCode</strong>
-                    <span><StatusBadge Text="@s.Status" /> <StatusBadge Text="@s.Connection" /></span>
+                    <div>
+                        <div class="device-title">@s.DeviceCode</div>
+                        <div class="device-path">@s.FactoryCode / @s.LineCode</div>
+                    </div>
+                    <div class="row wrap" style="justify-content:flex-end">
+                        @if (Live)
+                        {
+                            <StatusBadge Text="@s.Status" />
+                            @if (s.Connection is not null and not "Connected") { <StatusBadge Text="@s.Connection" /> }
+                        }
+                        else { <span class="tag">最後資料</span> }
+                    </div>
                 </div>
-                <div class="muted small">@s.FactoryCode / @s.LineCode ・ seq @s.Sequence ・ @s.MessageCount msgs</div>
                 @if (s.Data is { ValueKind: JsonValueKind.Object } data)
                 {
                     <table class="kv">
                         @foreach (var p in data.EnumerateObject())
                         {
-                            <tr><td>@p.Name</td><td class="num">@p.Value.ToString()</td></tr>
+                            <tr><td>@p.Name</td><td class="num">@Format(p.Value)</td></tr>
                         }
                     </table>
                 }
-                <div class="muted small">@s.Timestamp?.ToLocalTime().ToString("HH:mm:ss")</div>
+                <div class="device-foot">
+                    <span>#@s.Sequence ・ @s.MessageCount 則</span>
+                    <span><Icon Name="clock" /> @s.Timestamp?.ToLocalTime().ToString("HH:mm:ss")</span>
+                </div>
             </div>
         }
     </div>
@@ -30,4 +45,15 @@ else
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<DeviceSnapshotDto> Snapshots { get; set; } = [];
+    /// <summary>False when no run is active: values are the last ones received, so status colors would mislead.</summary>
+    [Parameter] public bool Live { get; set; } = true;
+
+    private static string Format(JsonElement v) => v.ValueKind switch
+    {
+        JsonValueKind.Number when v.TryGetDouble(out var d) && d % 1 != 0 => d.ToString("0.###"),
+        JsonValueKind.True => "true",
+        JsonValueKind.False => "false",
+        JsonValueKind.Null => "—",
+        _ => v.ToString(),
+    };
 }

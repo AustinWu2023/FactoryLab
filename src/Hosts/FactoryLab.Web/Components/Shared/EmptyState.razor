@@ -1,0 +1,13 @@
+<div class="empty">
+    <div class="empty-icon"><Icon Name="@IconName" /></div>
+    <div class="empty-title">@Title</div>
+    @if (ChildContent is not null) { <div class="empty-body">@ChildContent</div> }
+    @if (Actions is not null) { <div class="empty-actions">@Actions</div> }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string IconName { get; set; } = "inbox";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+}
