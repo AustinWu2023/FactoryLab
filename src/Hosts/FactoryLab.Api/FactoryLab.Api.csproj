@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="../../Modules/FactoryLab.Modules.Factory/FactoryLab.Modules.Factory.csproj" />
+    <ProjectReference Include="../../Modules/FactoryLab.Modules.Device/FactoryLab.Modules.Device.csproj" />
+    <ProjectReference Include="../../Modules/FactoryLab.Modules.Template/FactoryLab.Modules.Template.csproj" />
+    <ProjectReference Include="../../Modules/FactoryLab.Modules.Scenario/FactoryLab.Modules.Scenario.csproj" />
+    <ProjectReference Include="../../Modules/FactoryLab.Modules.Simulation/FactoryLab.Modules.Simulation.csproj" />
+    <ProjectReference Include="../../Modules/FactoryLab.Modules.Monitoring/FactoryLab.Modules.Monitoring.csproj" />
+    <ProjectReference Include="../../Infrastructure/FactoryLab.Infrastructure.Messaging/FactoryLab.Infrastructure.Messaging.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FastEndpoints" />
+    <PackageReference Include="FastEndpoints.Swagger" />
+    <PackageReference Include="AspNetCore.HealthChecks.NpgSql" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FactoryLab.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

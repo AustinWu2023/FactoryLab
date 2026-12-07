@@ -1,0 +1,88 @@
+@page "/factories"
+@inject FactoryLabApiClient Api
+
+<PageTitle>Factories · FactoryLab</PageTitle>
+<h1>Factories</h1>
+<ErrorBanner @bind-Message="_error" />
+
+<div class="card">
+    <h3>新增工廠</h3>
+    <div class="form-row">
+        <input placeholder="代碼（例如 F2）" @bind="_newFactory.Code" />
+        <input placeholder="名稱" @bind="_newFactory.Name" />
+        <button @onclick="CreateFactoryAsync">新增</button>
+    </div>
+    <p class="muted small">代碼會出現在 MQTT topic 中：只允許英數字、- 與 _。</p>
+</div>
+
+@foreach (var f in _factories)
+{
+    <div class="card">
+        <div class="row space">
+            <h3>@f.Code — @f.Name</h3>
+            <button class="danger small" @onclick="() => RunAsync(() => Api.DeleteFactoryAsync(f.Id))">刪除工廠</button>
+        </div>
+        @foreach (var l in f.Lines)
+        {
+            <div class="nested">
+                <div class="row space">
+                    <strong>產線 @l.Code — @l.Name</strong>
+                    <button class="danger small" @onclick="() => RunAsync(() => Api.DeleteLineAsync(l.Id))">刪除產線</button>
+                </div>
+                <ul>
+                    @foreach (var s in l.Stations)
+                    {
+                        <li>工作站 @s.Code — @s.Name <button class="link" @onclick="() => RunAsync(() => Api.DeleteStationAsync(s.Id))">刪除</button></li>
+                    }
+                </ul>
+                <div class="form-row">
+                    <input placeholder="工作站代碼" @bind="Station(l.Id).Code" />
+                    <input placeholder="名稱" @bind="Station(l.Id).Name" />
+                    <button class="small" @onclick="() => RunAsync(() => Api.CreateStationAsync(l.Id, Station(l.Id)))">新增工作站</button>
+                </div>
+            </div>
+        }
+        <div class="form-row">
+            <input placeholder="產線代碼" @bind="Line(f.Id).Code" />
+            <input placeholder="名稱" @bind="Line(f.Id).Name" />
+            <button class="small" @onclick="() => RunAsync(() => Api.CreateLineAsync(f.Id, Line(f.Id)))">新增產線</button>
+        </div>
+    </div>
+}
+
+@code {
+    private string? _error;
+    private List<FactoryDetailDto> _factories = [];
+    private CreateFactoryRequest _newFactory = new();
+    private readonly Dictionary<Guid, CreateLineRequest> _lines = [];
+    private readonly Dictionary<Guid, CreateStationRequest> _stations = [];
+
+    private CreateLineRequest Line(Guid id) => _lines.TryGetValue(id, out var r) ? r : _lines[id] = new();
+    private CreateStationRequest Station(Guid id) => _stations.TryGetValue(id, out var r) ? r : _stations[id] = new();
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var list = await Api.GetFactoriesAsync();
+            _factories = [.. await Task.WhenAll(list.Items.Select(f => Api.GetFactoryAsync(f.Id)))];
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task CreateFactoryAsync()
+    {
+        await RunAsync(() => Api.CreateFactoryAsync(_newFactory));
+        if (_error is null) _newFactory = new();
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _error = null;
+        try { await action(); _lines.Clear(); _stations.Clear(); }
+        catch (Exception ex) { _error = ex.Message; }
+        await LoadAsync();
+    }
+}

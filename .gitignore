@@ -1,0 +1,26 @@
+# Build
+bin/
+obj/
+[Bb]uild/
+publish/
+TestResults/
+*.trx
+coverage*.xml
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.swp
+.DS_Store
+
+# Secrets / local config
+.env
+*.local.json
+appsettings.*.local.json
+secrets/
+
+# Load-test outputs
+artifacts/

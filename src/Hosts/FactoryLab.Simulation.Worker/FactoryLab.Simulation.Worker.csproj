@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <UserSecretsId>dotnet-FactoryLab.Simulation.Worker-e06cf3a7-3810-4758-9455-bdf33319ff56</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Shared/FactoryLab.Contracts/FactoryLab.Contracts.csproj" />
+    <ProjectReference Include="../../Simulation/FactoryLab.Simulation.Core/FactoryLab.Simulation.Core.csproj" />
+    <ProjectReference Include="../../Infrastructure/FactoryLab.Infrastructure.Messaging/FactoryLab.Infrastructure.Messaging.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+  </ItemGroup>
+
+</Project>

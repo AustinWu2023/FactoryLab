@@ -1,0 +1,94 @@
+@page "/runs/{Id:guid}"
+@implements IAsyncDisposable
+@inject FactoryLabApiClient Api
+@inject MonitoringClient Monitoring
+
+<PageTitle>Run @Id.ToString()[..8] · FactoryLab</PageTitle>
+<h1>Run <code>@Id.ToString()[..8]</code></h1>
+<ErrorBanner @bind-Message="_error" />
+
+@if (_detail is { } d)
+{
+    var r = d.Run;
+    <div class="cards">
+        <div class="card">
+            <h3><StatusBadge Text="@r.Status.ToString()" /></h3>
+            <div class="small">建立 @r.CreatedAt.ToLocalTime().ToString("HH:mm:ss")・開始 @r.StartedAt?.ToLocalTime().ToString("HH:mm:ss")・結束 @r.EndedAt?.ToLocalTime().ToString("HH:mm:ss")</div>
+            <div class="small">最後 heartbeat @r.LastHeartbeatAt?.ToLocalTime().ToString("HH:mm:ss")</div>
+            @if (r.Error is not null) { <div class="banner error">@r.Error</div> }
+            @if (r.Status is SimulationRunStatus.Pending or SimulationRunStatus.Running)
+            {
+                <button class="danger" @onclick="StopAsync">停止</button>
+            }
+        </div>
+        <div class="card">
+            <h3>計數</h3>
+            @if (r.Counters is { } c)
+            {
+                <table class="kv">
+                    <tr><td>published</td><td class="num">@c.Published</td></tr>
+                    <tr><td>failed</td><td class="num">@c.Failed</td></tr>
+                    <tr><td>dropped（注入）</td><td class="num">@c.Dropped</td></tr>
+                    <tr><td>duplicated（注入）</td><td class="num">@c.Duplicated</td></tr>
+                    <tr><td>queue full dropped</td><td class="num">@c.QueueFullDropped</td></tr>
+                </table>
+            }
+        </div>
+        <div class="card">
+            <h3>設定快照</h3>
+            <div class="small">seed @d.Config.Seed・@d.Config.DurationSeconds s・engine @d.Config.EngineVersion</div>
+            <div class="small">@string.Join(", ", d.Config.Devices.Select(x => $"{x.DeviceCode} ({x.PublishIntervalMs} ms, QoS {x.Qos})"))</div>
+            <div class="small">@d.Config.Steps.Count 個劇本步驟</div>
+            <details><summary>完整 JSON</summary><pre>@JsonSerializer.Serialize(d.Config, Pretty)</pre></details>
+        </div>
+    </div>
+}
+
+<h2>設備即時狀態 <span class="muted small">（SignalR：@Monitoring.State）</span></h2>
+<SnapshotGrid Snapshots="Monitoring.Snapshots" />
+
+@code {
+    private static readonly JsonSerializerOptions Pretty = new(FactoryLabJson.Options) { WriteIndented = true };
+
+    [Parameter] public Guid Id { get; set; }
+    private string? _error;
+    private SimulationRunDetailDto? _detail;
+    private Timer? _timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Monitoring.Changed += OnChanged;
+        Monitoring.RunStatusChanged += OnRunStatus;
+        await LoadAsync();
+        await Monitoring.StartAsync(Id);
+        // Counters also arrive via progress events; a slow poll keeps heartbeat time fresh.
+        _timer = new Timer(_ => InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); }), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+    }
+
+    private async Task LoadAsync()
+    {
+        try { _detail = await Api.GetRunAsync(Id); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task StopAsync()
+    {
+        _error = null;
+        try { await Api.StopRunAsync(Id); await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    private void OnRunStatus(FactoryLab.Contracts.Modules.RunStatusNotification n)
+    {
+        if (n.RunId == Id) _ = InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Monitoring.Changed -= OnChanged;
+        Monitoring.RunStatusChanged -= OnRunStatus;
+        if (_timer is not null) await _timer.DisposeAsync();
+    }
+}

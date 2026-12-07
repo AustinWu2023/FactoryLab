@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../FactoryLab.SharedKernel/FactoryLab.SharedKernel.csproj" />
+  </ItemGroup>
+
+</Project>

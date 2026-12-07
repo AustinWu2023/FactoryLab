@@ -1,0 +1,19 @@
+# ADR-0001：Runtime 與套件版本鎖定
+
+- 狀態：已採用（2026-12-07）
+
+## 背景
+規格要求 .NET 10，且套件版本需「實際驗證過」才可鎖定。開發機預設 PATH 上的 `dotnet` 是 SDK 8，.NET 10 SDK（10.0.404）安裝在 `~/.dotnet`；另外機器上有私有 NuGet 來源。
+
+## 決策
+- `global.json` 鎖定 SDK `10.0.404`（`rollForward: latestFeature`），所有專案 `net10.0`。
+- 使用 Central Package Management（`Directory.Packages.props`），版本皆經 `dotnet restore/build/test` 實測：
+  FastEndpoints 9.0.0、EF Core 10.0.15、Npgsql EF 10.0.4、EFCore.NamingConventions 10.0.1、MQTTnet 5.2.0.1603、
+  RabbitMQ.Client 7.3.0、Testcontainers 4.17.0、xUnit 2.9.3、NetArchTest 1.3.2。
+- 專案內 `nuget.config` 只保留 nuget.org（`<clear/>`），避免私有來源影響可重現建置與 CI。
+- Docker 映像固定版本：`rabbitmq:4.3.8-management`、`postgres:17.12-alpine`、`dotnet/sdk:10.0.404`、`dotnet/aspnet|runtime:10.0.15`。
+- 測試框架採 xUnit v2（2.9.3）：本機 SDK 未附 xUnit v3 範本，v2 穩定且足夠；未來可升級。
+- `TreatWarningsAsErrors=true`。
+
+## 影響
+升級任何套件需重新跑完整測試並更新本 ADR。EF Core 11 / Npgsql 11 需要 .NET 11，不可直接升級。

@@ -1,0 +1,134 @@
+@page "/devices"
+@inject FactoryLabApiClient Api
+
+<PageTitle>Devices · FactoryLab</PageTitle>
+<h1>Devices</h1>
+<ErrorBanner @bind-Message="_error" />
+
+<div class="card">
+    <h3>@(_editingId is null ? "新增設備" : "編輯設備")</h3>
+    <div class="grid-form">
+        <label>代碼<input @bind="_form.Code" placeholder="CNC-002" /></label>
+        <label>名稱<input @bind="_form.Name" /></label>
+        <label>類型
+            <select @bind="_form.Type">
+                @foreach (var t in Enum.GetValues<DeviceType>()) { <option value="@t">@t</option> }
+            </select>
+        </label>
+        <label>工作站
+            <select @bind="_form.StationId">
+                <option value="@Guid.Empty">（選擇）</option>
+                @foreach (var s in _stations) { <option value="@s.Id">@s.Label</option> }
+            </select>
+        </label>
+        <label>模板版本
+            <select @bind="_form.TemplateVersionId">
+                <option value="@Guid.Empty">（選擇）</option>
+                @foreach (var t in _templates.Where(t => t.DeviceType == _form.Type))
+                {
+                    <option value="@t.LatestVersionId">@t.Code v@(t.LatestVersion)（最新）</option>
+                }
+            </select>
+        </label>
+        <label>發布間隔 (ms)<input type="number" step="100" min="100" @bind="_form.PublishIntervalMs" /></label>
+        <label>QoS
+            <select @bind="_form.Qos">
+                <option value="0">0（最多一次）</option>
+                <option value="1">1（至少一次）</option>
+            </select>
+        </label>
+        <label>加工週期 (ms)<input type="number" step="100" min="100" @bind="_form.CycleTimeMs" /></label>
+        <label>每週期件數<input type="number" min="0" @bind="_form.PartsPerCycle" /></label>
+        <label>目標件數（可空）<input type="number" min="1" @bind="_form.TargetPartCount" /></label>
+        <label>Topic 範本<input @bind="_form.TopicTemplate" placeholder="factory/{factoryId}/{lineId}/{deviceId}" /></label>
+        <label class="check"><input type="checkbox" @bind="_form.Enabled" /> 啟用</label>
+    </div>
+    <p class="muted small">QoS 2 不提供：RabbitMQ MQTT 不支援。發布間隔需為 100 ms 的倍數。</p>
+    <button @onclick="SaveAsync">@(_editingId is null ? "新增" : "儲存")</button>
+    @if (_editingId is not null) { <button class="secondary" @onclick="Reset">取消</button> }
+</div>
+
+<table class="table">
+    <thead><tr><th>代碼</th><th>名稱</th><th>類型</th><th>工作站</th><th>間隔</th><th>QoS</th><th>狀態</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var d in _devices)
+        {
+            <tr>
+                <td><strong>@d.Code</strong></td>
+                <td>@d.Name</td>
+                <td>@d.Type</td>
+                <td>@(_stations.FirstOrDefault(s => s.Id == d.StationId)?.Label ?? d.StationId.ToString()[..8])</td>
+                <td class="num">@d.PublishIntervalMs ms</td>
+                <td class="num">@d.Qos</td>
+                <td><StatusBadge Text="@(d.Enabled ? "Running" : "Disabled")" /></td>
+                <td class="actions">
+                    <button class="link" @onclick="() => Edit(d)">編輯</button>
+                    <button class="link danger" @onclick="() => DeleteAsync(d.Id)">刪除</button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private sealed record StationOption(Guid Id, string Label);
+
+    private string? _error;
+    private List<DeviceDto> _devices = [];
+    private List<TemplateDto> _templates = [];
+    private List<StationOption> _stations = [];
+    private Guid? _editingId;
+    private UpsertDeviceRequest _form = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var factories = await Api.GetFactoriesAsync();
+            var details = await Task.WhenAll(factories.Items.Select(f => Api.GetFactoryAsync(f.Id)));
+            _stations = details.SelectMany(f => f.Lines.SelectMany(l => l.Stations.Select(s => new StationOption(s.Id, $"{f.Code}/{l.Code}/{s.Code}")))).ToList();
+            _templates = (await Api.GetTemplatesAsync()).Items.ToList();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try { _devices = (await Api.GetDevicesAsync()).Items.ToList(); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private void Edit(DeviceDto d)
+    {
+        _editingId = d.Id;
+        _form = new UpsertDeviceRequest
+        {
+            StationId = d.StationId, TemplateVersionId = d.TemplateVersionId, Code = d.Code, Name = d.Name, Type = d.Type, Enabled = d.Enabled,
+            PublishIntervalMs = d.PublishIntervalMs, TopicTemplate = d.TopicTemplate, Qos = d.Qos, CycleTimeMs = d.CycleTimeMs,
+            PartsPerCycle = d.PartsPerCycle, TargetPartCount = d.TargetPartCount,
+        };
+    }
+
+    private void Reset() { _editingId = null; _form = new(); }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        try
+        {
+            if (_editingId is { } id) await Api.UpdateDeviceAsync(id, _form);
+            else await Api.CreateDeviceAsync(_form);
+            Reset();
+            await LoadAsync();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task DeleteAsync(Guid id)
+    {
+        _error = null;
+        try { await Api.DeleteDeviceAsync(id); await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+}

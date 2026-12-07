@@ -1,0 +1,88 @@
+@page "/"
+@implements IAsyncDisposable
+@inject FactoryLabApiClient Api
+@inject MonitoringClient Monitoring
+
+<PageTitle>Dashboard · FactoryLab</PageTitle>
+<h1>Dashboard</h1>
+<ErrorBanner @bind-Message="_error" />
+
+<div class="cards">
+    <div class="card">
+        <h3>Worker</h3>
+        @if (_workers.Count == 0) { <p class="muted">尚未收到 Worker heartbeat。</p> }
+        @foreach (var w in _workers)
+        {
+            var alive = DateTimeOffset.UtcNow - w.LastSeenAt < TimeSpan.FromSeconds(30);
+            <div><StatusBadge Text="@(alive ? "Connected" : "Disconnected")" /> @w.WorkerId</div>
+            <div class="muted small">最後 heartbeat：@w.LastSeenAt.ToLocalTime().ToString("HH:mm:ss")</div>
+        }
+        <div class="muted small">即時連線：@Monitoring.State</div>
+    </div>
+    <div class="card">
+        <h3>目前執行</h3>
+        @if (_active is null)
+        {
+            <p class="muted">沒有執行中的模擬。</p>
+            <a class="button" href="runs">啟動模擬</a>
+        }
+        else
+        {
+            <div><StatusBadge Text="@_active.Status.ToString()" /> <a href="runs/@_active.Id">@_active.Id.ToString()[..8]</a></div>
+            <div class="muted small">@_active.DeviceCount 台設備・@_active.DurationSeconds 秒・seed @_active.Seed</div>
+            @if (_active.Counters is { } c)
+            {
+                <div class="small">published @c.Published ・ failed @c.Failed ・ dropped @c.Dropped ・ dup @c.Duplicated</div>
+            }
+            <button class="danger" disabled="@(_active.Status == SimulationRunStatus.Stopping)" @onclick="StopAsync">停止</button>
+        }
+    </div>
+</div>
+
+<h2>設備即時狀態</h2>
+<SnapshotGrid Snapshots="Monitoring.Snapshots" />
+
+@code {
+    private string? _error;
+    private List<WorkerStatusDto> _workers = [];
+    private SimulationRunDto? _active;
+    private Timer? _timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Monitoring.Changed += OnChanged;
+        Monitoring.RunStatusChanged += OnRunStatus;
+        await RefreshAsync();
+        await Monitoring.StartAsync(null);
+        _timer = new Timer(_ => InvokeAsync(RefreshAsync), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+    }
+
+    private async Task RefreshAsync()
+    {
+        try
+        {
+            _workers = await Api.GetWorkersAsync();
+            var runs = await Api.GetRunsAsync(5);
+            _active = runs.Items.FirstOrDefault(r => r.Status is SimulationRunStatus.Pending or SimulationRunStatus.Running or SimulationRunStatus.Stopping);
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        StateHasChanged();
+    }
+
+    private async Task StopAsync()
+    {
+        if (_active is null) return;
+        try { _active = await Api.StopRunAsync(_active.Id); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    private void OnRunStatus(FactoryLab.Contracts.Modules.RunStatusNotification _) => InvokeAsync(RefreshAsync);
+
+    public async ValueTask DisposeAsync()
+    {
+        Monitoring.Changed -= OnChanged;
+        Monitoring.RunStatusChanged -= OnRunStatus;
+        if (_timer is not null) await _timer.DisposeAsync();
+    }
+}

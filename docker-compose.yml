@@ -1,0 +1,120 @@
+name: factorylab
+
+x-dotnet-env: &dotnet-env
+  DOTNET_ENVIRONMENT: Production
+  ASPNETCORE_ENVIRONMENT: Production
+
+services:
+  postgres:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-factorylab}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
+      POSTGRES_DB: ${POSTGRES_DB:-factorylab}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  rabbitmq:
+    build: ./docker/rabbitmq
+    image: factorylab/rabbitmq:4.3.8-mqtt
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-factorylab}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env (see .env.example)}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${MQTT_PORT:-1883}:1883"
+      - "${BIND_ADDRESS:-127.0.0.1}:${AMQP_PORT:-5672}:5672"
+      - "${BIND_ADDRESS:-127.0.0.1}:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/dotnet/Dockerfile
+      args:
+        PROJECT: src/Hosts/FactoryLab.Api/FactoryLab.Api.csproj
+        ASSEMBLY: FactoryLab.Api
+        RUNTIME_IMAGE: aspnet
+    image: factorylab/api:dev
+    environment:
+      <<: *dotnet-env
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__FactoryLab: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-factorylab};Username=${POSTGRES_USER:-factorylab};Password=${POSTGRES_PASSWORD}"
+      RabbitMq__HostName: rabbitmq
+      RabbitMq__UserName: ${RABBITMQ_USER:-factorylab}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD}
+      RabbitMq__ClientName: factorylab-api
+      Database__MigrateOnStartup: "true"
+      Database__SeedDemoData: "true"
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${API_PORT:-5080}:8080"
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    healthcheck:
+      # The aspnet runtime image has no curl; bash /dev/tcp is enough for a readiness probe of the port.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/ready HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  worker:
+    build:
+      context: .
+      dockerfile: docker/dotnet/Dockerfile
+      args:
+        PROJECT: src/Hosts/FactoryLab.Simulation.Worker/FactoryLab.Simulation.Worker.csproj
+        ASSEMBLY: FactoryLab.Simulation.Worker
+        RUNTIME_IMAGE: runtime
+    image: factorylab/worker:dev
+    environment:
+      <<: *dotnet-env
+      RabbitMq__HostName: rabbitmq
+      RabbitMq__UserName: ${RABBITMQ_USER:-factorylab}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD}
+      RabbitMq__ClientName: factorylab-worker
+      Mqtt__Host: rabbitmq
+      Mqtt__Port: "1883"
+      Mqtt__UserName: ${RABBITMQ_USER:-factorylab}
+      Mqtt__Password: ${RABBITMQ_PASSWORD}
+      Worker__WorkerId: worker-1
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+      api: { condition: service_healthy }
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/dotnet/Dockerfile
+      args:
+        PROJECT: src/Hosts/FactoryLab.Web/FactoryLab.Web.csproj
+        ASSEMBLY: FactoryLab.Web
+        RUNTIME_IMAGE: aspnet
+    image: factorylab/web:dev
+    environment:
+      <<: *dotnet-env
+      ASPNETCORE_HTTP_PORTS: "8080"
+      Api__BaseUrl: http://api:8080
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-5081}:8080"
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  postgres-data:
+  rabbitmq-data:

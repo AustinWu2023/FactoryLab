@@ -1,0 +1,24 @@
+@inherits LayoutComponentBase
+
+<div class="shell">
+    <nav class="sidebar">
+        <div class="brand">FactoryLab</div>
+        <div class="tagline">虛擬工廠模擬與測試平台</div>
+        <NavLink href="" Match="NavLinkMatch.All">Dashboard</NavLink>
+        <NavLink href="factories">Factories</NavLink>
+        <NavLink href="devices">Devices</NavLink>
+        <NavLink href="templates">Templates</NavLink>
+        <NavLink href="scenarios">Scenarios</NavLink>
+        <NavLink href="runs">Simulation Runs</NavLink>
+        <div class="sidebar-foot">本機可信環境工具・未啟用驗證</div>
+    </nav>
+    <main class="content">
+        @Body
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    發生未處理的錯誤。
+    <a href="." class="reload">重新載入</a>
+    <span class="dismiss">🗙</span>
+</div>

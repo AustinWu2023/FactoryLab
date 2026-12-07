@@ -1,0 +1,124 @@
+@page "/runs"
+@implements IAsyncDisposable
+@inject FactoryLabApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>Simulation Runs · FactoryLab</PageTitle>
+<h1>Simulation Runs</h1>
+<ErrorBanner @bind-Message="_error" />
+
+<div class="card">
+    <h3>啟動模擬</h3>
+    <div class="grid-form">
+        <label>劇本（可空）
+            <select @bind="_scenarioId">
+                <option value="">（無劇本）</option>
+                @foreach (var s in _scenarios) { <option value="@s.Id">@s.Name（@s.DurationSeconds s, seed @s.Seed）</option> }
+            </select>
+        </label>
+        <label>時長（秒，空白=劇本或預設）<input type="number" min="1" max="3600" @bind="_duration" /></label>
+        <label>Seed（空白=劇本或隨機）<input type="number" @bind="_seed" /></label>
+    </div>
+    <div class="muted small">設備（不勾選 = 全部啟用中的設備）</div>
+    <div class="checks">
+        @foreach (var d in _devices.Where(d => d.Enabled))
+        {
+            <label class="check"><input type="checkbox" checked="@_selected.Contains(d.Id)" @onchange="e => Toggle(d.Id, (bool)e.Value!)" /> @d.Code</label>
+        }
+    </div>
+    <button disabled="@_starting" @onclick="StartAsync">啟動</button>
+    <span class="muted small">MVP 限制：同時最多 1 個執行、最多 100 台設備、最長 60 分鐘。</span>
+</div>
+
+<table class="table">
+    <thead><tr><th>Run</th><th>狀態</th><th>設備</th><th>時長</th><th>Seed</th><th>建立</th><th>結束</th><th>Published</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var r in _runs)
+        {
+            <tr>
+                <td><a href="runs/@r.Id">@r.Id.ToString()[..8]</a></td>
+                <td><StatusBadge Text="@r.Status.ToString()" /></td>
+                <td class="num">@r.DeviceCount</td>
+                <td class="num">@r.DurationSeconds s</td>
+                <td class="num">@r.Seed</td>
+                <td>@r.CreatedAt.ToLocalTime().ToString("MM-dd HH:mm:ss")</td>
+                <td>@r.EndedAt?.ToLocalTime().ToString("HH:mm:ss")</td>
+                <td class="num">@r.Counters?.Published</td>
+                <td>
+                    @if (r.Status is SimulationRunStatus.Pending or SimulationRunStatus.Running)
+                    {
+                        <button class="link danger" @onclick="() => StopAsync(r.Id)">停止</button>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private string? _error;
+    private bool _starting;
+    private List<ScenarioDto> _scenarios = [];
+    private List<DeviceDto> _devices = [];
+    private List<SimulationRunDto> _runs = [];
+    private readonly HashSet<Guid> _selected = [];
+    private string _scenarioId = "";
+    private int? _duration;
+    private int? _seed;
+    // One idempotency key per intended start: a double click or a retry after a timeout cannot start twice.
+    private string _idempotencyKey = Guid.NewGuid().ToString("N");
+    private Timer? _timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _scenarios = (await Api.GetScenariosAsync()).Items.ToList();
+            _devices = (await Api.GetDevicesAsync()).Items.ToList();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        await LoadRunsAsync();
+        _timer = new Timer(_ => InvokeAsync(async () => { await LoadRunsAsync(); StateHasChanged(); }), null, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(3));
+    }
+
+    private void Toggle(Guid id, bool on) { if (on) _selected.Add(id); else _selected.Remove(id); _idempotencyKey = Guid.NewGuid().ToString("N"); }
+
+    private async Task LoadRunsAsync()
+    {
+        try { _runs = (await Api.GetRunsAsync()).Items.ToList(); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task StartAsync()
+    {
+        _error = null;
+        _starting = true;
+        try
+        {
+            var request = new StartSimulationRunRequest
+            {
+                ScenarioId = Guid.TryParse(_scenarioId, out var sid) ? sid : null,
+                DeviceIds = _selected.Count > 0 ? [.. _selected] : null,
+                DurationSeconds = _duration,
+                Seed = _seed,
+            };
+            var started = await Api.StartRunAsync(request, _idempotencyKey);
+            _idempotencyKey = Guid.NewGuid().ToString("N");
+            Nav.NavigateTo($"runs/{started.RunId}");
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _starting = false; }
+    }
+
+    private async Task StopAsync(Guid id)
+    {
+        _error = null;
+        try { await Api.StopRunAsync(id); await LoadRunsAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_timer is not null) await _timer.DisposeAsync();
+    }
+}

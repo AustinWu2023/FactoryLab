@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="NetArchTest.Rules" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Modules/FactoryLab.Modules.Factory/FactoryLab.Modules.Factory.csproj" />
+    <ProjectReference Include="../../src/Modules/FactoryLab.Modules.Device/FactoryLab.Modules.Device.csproj" />
+    <ProjectReference Include="../../src/Modules/FactoryLab.Modules.Template/FactoryLab.Modules.Template.csproj" />
+    <ProjectReference Include="../../src/Modules/FactoryLab.Modules.Scenario/FactoryLab.Modules.Scenario.csproj" />
+    <ProjectReference Include="../../src/Modules/FactoryLab.Modules.Simulation/FactoryLab.Modules.Simulation.csproj" />
+    <ProjectReference Include="../../src/Modules/FactoryLab.Modules.Monitoring/FactoryLab.Modules.Monitoring.csproj" />
+    <ProjectReference Include="../../src/Simulation/FactoryLab.Simulation.Core/FactoryLab.Simulation.Core.csproj" />
+    <ProjectReference Include="../../src/Infrastructure/FactoryLab.Infrastructure.Messaging/FactoryLab.Infrastructure.Messaging.csproj" />
+    <ProjectReference Include="../../src/Shared/FactoryLab.Contracts/FactoryLab.Contracts.csproj" />
+    <ProjectReference Include="../../src/Shared/FactoryLab.SharedKernel/FactoryLab.SharedKernel.csproj" />
+    <ProjectReference Include="../../src/Hosts/FactoryLab.Simulation.Worker/FactoryLab.Simulation.Worker.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

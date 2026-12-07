@@ -1,0 +1,13 @@
+<span class="badge @Css">@Text</span>
+
+@code {
+    [Parameter, EditorRequired] public string? Text { get; set; }
+
+    private string Css => Text switch
+    {
+        "Running" or "Connected" or "Completed" => "ok",
+        "Pending" or "Stopping" or "Connecting" or "Idle" or "Maintenance" => "warn",
+        "Failed" or "Interrupted" or "Alarm" or "Disconnected" => "bad",
+        _ => "neutral",
+    };
+}

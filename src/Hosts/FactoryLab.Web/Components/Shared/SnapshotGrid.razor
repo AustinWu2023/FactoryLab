@@ -1,0 +1,33 @@
+@if (Snapshots.Count == 0)
+{
+    <p class="muted">尚無設備資料。啟動模擬後，這裡會每秒更新最新狀態。</p>
+}
+else
+{
+    <div class="cards">
+        @foreach (var s in Snapshots)
+        {
+            <div class="card device">
+                <div class="row space">
+                    <strong>@s.DeviceCode</strong>
+                    <span><StatusBadge Text="@s.Status" /> <StatusBadge Text="@s.Connection" /></span>
+                </div>
+                <div class="muted small">@s.FactoryCode / @s.LineCode ・ seq @s.Sequence ・ @s.MessageCount msgs</div>
+                @if (s.Data is { ValueKind: JsonValueKind.Object } data)
+                {
+                    <table class="kv">
+                        @foreach (var p in data.EnumerateObject())
+                        {
+                            <tr><td>@p.Name</td><td class="num">@p.Value.ToString()</td></tr>
+                        }
+                    </table>
+                }
+                <div class="muted small">@s.Timestamp?.ToLocalTime().ToString("HH:mm:ss")</div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<DeviceSnapshotDto> Snapshots { get; set; } = [];
+}

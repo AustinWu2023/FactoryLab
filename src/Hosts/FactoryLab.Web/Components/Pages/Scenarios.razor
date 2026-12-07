@@ -1,0 +1,104 @@
+@page "/scenarios"
+@inject FactoryLabApiClient Api
+
+<PageTitle>Scenarios · FactoryLab</PageTitle>
+<h1>Scenarios</h1>
+<ErrorBanner @bind-Message="_error" />
+
+<div class="split">
+    <div>
+        <table class="table">
+            <thead><tr><th>名稱</th><th>時長</th><th>Seed</th><th>步驟</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var s in _scenarios)
+                {
+                    <tr class="@(s.Id == _editingId ? "selected" : "")">
+                        <td><button class="link" @onclick="() => Edit(s)">@s.Name</button></td>
+                        <td class="num">@s.DurationSeconds s</td>
+                        <td class="num">@s.Seed</td>
+                        <td class="num">@s.Steps.Count</td>
+                        <td><button class="link danger" @onclick="() => DeleteAsync(s.Id)">刪除</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <div class="card small">
+            <h4>可用動作</h4>
+            <ul class="muted">
+                <li><code>CounterReset</code> 計數歸零</li>
+                <li><code>Disconnect</code> 斷線 <code>durationSeconds</code> 秒（觸發 Last Will）</li>
+                <li><code>DuplicateMessage</code> 下一筆 telemetry 重送</li>
+                <li><code>DropMessages</code> 丟棄接下來 <code>count</code> 筆（序號跳號）</li>
+                <li><code>OutOfOrder</code> 接下來 <code>count</code> 筆反序（2–20）</li>
+                <li><code>SensorSpike</code> <code>field</code> 加上 <code>magnitude</code>，持續 <code>durationSeconds</code></li>
+                <li><code>Fault</code> / <code>Reset</code> / <code>Maintain</code> / <code>Finish</code> 狀態機事件</li>
+            </ul>
+        </div>
+    </div>
+    <div class="card">
+        <h3>@(_editingId is null ? "新增劇本" : "編輯劇本")</h3>
+        <div class="grid-form">
+            <label>名稱<input @bind="_form.Name" /></label>
+            <label>時長（秒）<input type="number" min="1" max="3600" @bind="_form.DurationSeconds" /></label>
+            <label>Seed<input type="number" @bind="_form.Seed" /></label>
+            <label>說明<input @bind="_form.Description" /></label>
+        </div>
+        <label>步驟 JSON<textarea rows="18" @bind="_stepsJson"></textarea></label>
+        <button @onclick="SaveAsync">@(_editingId is null ? "新增" : "儲存")</button>
+        @if (_editingId is not null) { <button class="secondary" @onclick="Reset">取消</button> }
+    </div>
+</div>
+
+@code {
+    private static readonly JsonSerializerOptions Pretty = new(FactoryLabJson.Options) { WriteIndented = true };
+
+    private string? _error;
+    private List<ScenarioDto> _scenarios = [];
+    private Guid? _editingId;
+    private UpsertScenarioRequest _form = new();
+    private string _stepsJson = """
+        [
+          { "atSeconds": 10, "deviceCode": "CNC-001", "action": "CounterReset" },
+          { "atSeconds": 20, "deviceCode": "CNC-001", "action": "Disconnect", "durationSeconds": 5 }
+        ]
+        """;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try { _scenarios = (await Api.GetScenariosAsync()).Items.ToList(); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private void Edit(ScenarioDto s)
+    {
+        _editingId = s.Id;
+        _form = new UpsertScenarioRequest { Name = s.Name, Description = s.Description, DurationSeconds = s.DurationSeconds, Seed = s.Seed };
+        _stepsJson = JsonSerializer.Serialize(s.Steps, Pretty);
+    }
+
+    private void Reset() { _editingId = null; _form = new(); }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        try
+        {
+            _form.Steps = JsonSerializer.Deserialize<List<ScenarioStepConfig>>(_stepsJson, FactoryLabJson.Options) ?? [];
+            if (_editingId is { } id) await Api.UpdateScenarioAsync(id, _form);
+            else await Api.CreateScenarioAsync(_form);
+            Reset();
+            await LoadAsync();
+        }
+        catch (JsonException ex) { _error = $"JSON 格式錯誤：{ex.Message}"; }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task DeleteAsync(Guid id)
+    {
+        _error = null;
+        try { await Api.DeleteScenarioAsync(id); await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+}

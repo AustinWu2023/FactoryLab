@@ -1,0 +1,39 @@
+# 開發 Checklist
+
+依規格書 Phase 劃分。勾選代表「已實作且已實際執行驗證」；部分完成者以備註說明。
+
+## Phase 0 — Scaffold
+- [x] 確認 SDK 與套件版本；建立 Solution、projects、DI、README、ADR。（SDK 10.0.404，見 ADR-0001）
+- [x] Docker Compose、RabbitMQ MQTT plugin、PostgreSQL、健康檢查。（`docker compose up -d --build` 實測 5 個服務正常）
+- [x] GitHub Actions restore/build/test、基本架構測試。（workflow 已撰寫；**尚未在 GitHub 上實際執行**，因未推送遠端）
+
+## Phase 1 — 核心模擬器
+- [x] Factory / Device / Template 模組及 migration。
+- [x] CNC 模板、生成器、狀態機、可取消排程。
+- [x] 單 Worker MQTT 發送與外部 subscriber smoke test。（整合測試 + `samples/FactoryLab.MqttSubscriber` 手動驗證）
+- [x] PLC / Sensor 模板、固定 seed、Unit Tests。
+
+## Phase 2 — 控制與可靠通訊
+- [x] Simulation Run API、AMQP command/event、Outbox/Inbox。
+- [x] Start/Stop、冪等、heartbeat、retry/DLQ、故障恢復邊界。（另手動驗證 RabbitMQ 中斷約 18 秒，run 仍正常結束、DLQ 為空）
+- [x] PostgreSQL + RabbitMQ Testcontainers 整合測試。（12 項）
+
+## Phase 3 — UI 與情境（MVP）
+- [~] Blazor 管理頁面、SignalR snapshot/reconnect、Dashboard。
+      頁面皆已實作並可建置；SignalR 推送以程式探針驗證（約每秒一次）。**未以瀏覽器實際操作驗證 UI，未有 Playwright E2E。**
+- [x] Scenario、基本 Fault Injection、範例劇本。（`samples/scenarios/*.json` 匯入回 201）
+- [x] 端對端 smoke test、操作文件、Docker 一鍵啟動驗證。（E2E 整合測試；`docs/operations.md`）
+
+## Phase 4 — 進階（未開始，不阻塞 MVP）
+- [ ] Load Testing、報告、OpenTelemetry/Grafana。
+- [ ] InfluxDB、Redis（有實際需求才加入）。
+- [ ] 多 Worker、lease/ownership、checkpoint、故障轉移。
+- [ ] OPC UA / Modbus adapters、工單/製程模擬、資料重播。
+
+## 已知限制 / 待辦
+- Blazor UI 需以瀏覽器人工驗證；建議補 Playwright 測試。
+- CI workflow 尚未在 GitHub Actions 上實際跑過。
+- 負載測試未執行（100 台設備 × 100 ms 的實際吞吐量與資源使用尚未量測）。
+- Worker 冪等僅限同一程序記憶體（ADR-0004 / ADR-0006）。
+- 自訂非四層結構的 topicTemplate 不會進入監控（ADR-0003）。
+- MVP 無使用者驗證，僅限本機/可信網路。

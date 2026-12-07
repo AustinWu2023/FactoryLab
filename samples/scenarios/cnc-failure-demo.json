@@ -1,0 +1,11 @@
+{
+  "name": "CNC failure demo (sample)",
+  "description": "規格範例：計數歸零、斷線 5 秒、重複訊息。POST /api/v1/scenarios 匯入。",
+  "seed": 42,
+  "durationSeconds": 60,
+  "steps": [
+    { "atSeconds": 10, "deviceCode": "CNC-001", "action": "CounterReset" },
+    { "atSeconds": 20, "deviceCode": "CNC-001", "action": "Disconnect", "durationSeconds": 5 },
+    { "atSeconds": 40, "deviceCode": "CNC-001", "action": "DuplicateMessage" }
+  ]
+}

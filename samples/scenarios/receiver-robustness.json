@@ -1,0 +1,16 @@
+{
+  "name": "Receiver robustness (sample)",
+  "description": "驗證接收端對丟包、亂序、尖峰與故障的處理。",
+  "seed": 7,
+  "durationSeconds": 90,
+  "steps": [
+    { "atSeconds": 5,  "deviceCode": "SENSOR-001", "action": "SensorSpike", "field": "vibration", "magnitude": 25, "durationSeconds": 3 },
+    { "atSeconds": 15, "deviceCode": "PLC-001", "action": "DropMessages", "count": 5 },
+    { "atSeconds": 25, "deviceCode": "CNC-001", "action": "OutOfOrder", "count": 5 },
+    { "atSeconds": 40, "deviceCode": "CNC-001", "action": "Fault" },
+    { "atSeconds": 50, "deviceCode": "CNC-001", "action": "Reset" },
+    { "atSeconds": 60, "deviceCode": "PLC-001", "action": "Maintain" },
+    { "atSeconds": 70, "deviceCode": "PLC-001", "action": "Finish" },
+    { "atSeconds": 80, "deviceCode": "SENSOR-001", "action": "Disconnect", "durationSeconds": 5 }
+  ]
+}
