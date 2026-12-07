@@ -1,0 +1,6 @@
+@using Microsoft.AspNetCore.SignalR.Client
+<span title="即時資料（SignalR）連線狀態"><StatusBadge Text="@State.ToString()" /></span>
+
+@code {
+    [Parameter, EditorRequired] public HubConnectionState State { get; set; }
+}

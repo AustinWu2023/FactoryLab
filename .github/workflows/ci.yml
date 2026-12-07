@@ -1,5 +1,8 @@
 name: ci
 
+# Promotion flow: feature/* → dev → staging → main, always through pull requests.
+# Protected branches require the PR to be up to date (strict), so the merged tree is exactly what the PR tested;
+# push runs are therefore kept only for main, as the record of what was released.
 on:
   push:
     branches: [main]
@@ -8,24 +11,55 @@ on:
 permissions:
   contents: read
 
+# A newer commit on the same PR (or branch) cancels the run still in progress for the older one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 env:
   DOTNET_NOLOGO: "1"
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
 
 jobs:
+  promotion-flow:
+    name: Promotion flow
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only dev → staging and staging → main
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+        run: |
+          case "$BASE" in
+            staging) expected=dev ;;
+            main)    expected=staging ;;
+            *)       echo "PR into '$BASE': no promotion rule."; exit 0 ;;
+          esac
+          if [ "$HEAD" != "$expected" ]; then
+            echo "::error::PRs into '$BASE' must come from '$expected' (this one comes from '$HEAD')."
+            exit 1
+          fi
+          echo "OK: $HEAD → $BASE"
+
   build-and-fast-tests:
     name: Build + unit/architecture tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
       - run: dotnet restore
       - run: dotnet build --no-restore -c Release
       - run: dotnet test tests/FactoryLab.UnitTests --no-build -c Release --logger trx --results-directory TestResults
       - run: dotnet test tests/FactoryLab.ArchitectureTests --no-build -c Release --logger trx --results-directory TestResults
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: fast-test-results
@@ -36,15 +70,20 @@ jobs:
     runs-on: ubuntu-latest
     needs: build-and-fast-tests
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
       - run: dotnet restore
       - run: dotnet build --no-restore -c Release
       # Needs Docker (available on ubuntu-latest). Load tests are never run in CI.
       - run: dotnet test tests/FactoryLab.IntegrationTests --no-build -c Release --logger trx --results-directory TestResults
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: integration-test-results
@@ -55,8 +94,39 @@ jobs:
     runs-on: ubuntu-latest
     needs: build-and-fast-tests
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build compose images
         run: |
           cp .env.example .env
           docker compose build
+
+  # Runs the real images with docker compose and exercises them end to end (scripts/smoke-test.sh).
+  # Required for PRs into staging and main, and runs on pushes to main; skipped for PRs into dev to keep them fast.
+  smoke-test:
+    name: Smoke test (docker compose)
+    runs-on: ubuntu-latest
+    needs: build-and-fast-tests
+    if: github.event_name == 'push' || github.base_ref == 'staging' || github.base_ref == 'main'
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start stack
+        run: |
+          cp .env.example .env
+          docker compose up -d --build --wait --wait-timeout 300
+      - name: Smoke test
+        run: scripts/smoke-test.sh http://127.0.0.1:5080 http://127.0.0.1:5081
+      - name: Collect logs
+        if: failure()
+        run: |
+          mkdir -p smoke-logs
+          docker compose ps -a > smoke-logs/ps.txt
+          for s in $(docker compose config --services); do docker compose logs --no-color "$s" > "smoke-logs/$s.log" 2>&1; done
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: smoke-test-logs
+          path: smoke-logs
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v

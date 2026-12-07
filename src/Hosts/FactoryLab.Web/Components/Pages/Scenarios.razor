@@ -1,69 +1,109 @@
 @page "/scenarios"
 @inject FactoryLabApiClient Api
 
-<PageTitle>Scenarios · FactoryLab</PageTitle>
-<h1>Scenarios</h1>
+<PageTitle>測試劇本 · FactoryLab</PageTitle>
+<PageHeader Subtitle="在指定秒數對設備注入事件（斷線、丟包、亂序、數值突波…），驗證接收端的穩健性。">
+    <Title>測試劇本</Title>
+    <Actions>
+        @if (_editingId is not null) { <button @onclick="Reset"><Icon Name="plus" />新增劇本</button> }
+    </Actions>
+</PageHeader>
 <ErrorBanner @bind-Message="_error" />
+<InfoBanner @bind-Message="_info" />
 
 <div class="split">
     <div>
-        <table class="table">
-            <thead><tr><th>名稱</th><th>時長</th><th>Seed</th><th>步驟</th><th></th></tr></thead>
-            <tbody>
-                @foreach (var s in _scenarios)
-                {
-                    <tr class="@(s.Id == _editingId ? "selected" : "")">
-                        <td><button class="link" @onclick="() => Edit(s)">@s.Name</button></td>
-                        <td class="num">@s.DurationSeconds s</td>
-                        <td class="num">@s.Seed</td>
-                        <td class="num">@s.Steps.Count</td>
-                        <td><button class="link danger" @onclick="() => DeleteAsync(s.Id)">刪除</button></td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-        <div class="card small">
-            <h4>可用動作</h4>
-            <ul class="muted">
-                <li><code>CounterReset</code> 計數歸零</li>
-                <li><code>Disconnect</code> 斷線 <code>durationSeconds</code> 秒（觸發 Last Will）</li>
-                <li><code>DuplicateMessage</code> 下一筆 telemetry 重送</li>
-                <li><code>DropMessages</code> 丟棄接下來 <code>count</code> 筆（序號跳號）</li>
-                <li><code>OutOfOrder</code> 接下來 <code>count</code> 筆反序（2–20）</li>
-                <li><code>SensorSpike</code> <code>field</code> 加上 <code>magnitude</code>，持續 <code>durationSeconds</code></li>
-                <li><code>Fault</code> / <code>Reset</code> / <code>Maintain</code> / <code>Finish</code> 狀態機事件</li>
+        <div class="card flush">
+            <div class="card-header"><h3><Icon Name="scenario" />劇本</h3><span class="muted small">@_scenarios.Count 個</span></div>
+            @if (_loading)
+            {
+                <Loading />
+            }
+            else if (_scenarios.Count == 0)
+            {
+                <EmptyState Title="尚無劇本" IconName="scenario">使用右側表單建立第一個劇本。</EmptyState>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead><tr><th>名稱</th><th class="num">時長</th><th class="num">Seed</th><th class="num">步驟</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var s in _scenarios)
+                            {
+                                <tr class="clickable @(s.Id == _editingId ? "selected" : "")" @key="s.Id" @onclick="() => Edit(s)">
+                                    <td>
+                                        <strong>@s.Name</strong>
+                                        @if (!string.IsNullOrEmpty(s.Description)) { <div class="muted small">@s.Description</div> }
+                                    </td>
+                                    <td class="num">@s.DurationSeconds s</td>
+                                    <td class="num">@s.Seed</td>
+                                    <td class="num">@s.Steps.Count</td>
+                                    <td class="actions" @onclick:stopPropagation="true">
+                                        <ConfirmButton IconOnly="true" Prompt="@($"刪除「{s.Name}」？")" OnConfirm="() => DeleteAsync(s.Id)" />
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        <div class="card">
+            <div class="card-header"><h3><Icon Name="info" />可用動作</h3></div>
+            <ul class="reference-list">
+                <li><span><code>CounterReset</code></span><span>計數歸零</span></li>
+                <li><span><code>Disconnect</code></span><span>斷線 <code>durationSeconds</code> 秒（觸發 Last Will）</span></li>
+                <li><span><code>DuplicateMessage</code></span><span>下一筆 telemetry 重送</span></li>
+                <li><span><code>DropMessages</code></span><span>丟棄接下來 <code>count</code> 筆（序號跳號）</span></li>
+                <li><span><code>OutOfOrder</code></span><span>接下來 <code>count</code> 筆反序（2–20）</span></li>
+                <li><span><code>SensorSpike</code></span><span><code>field</code> 加上 <code>magnitude</code>，持續 <code>durationSeconds</code></span></li>
+                <li><span><code>Fault</code><code>Reset</code><code>Maintain</code><code>Finish</code></span><span>狀態機事件</span></li>
             </ul>
         </div>
     </div>
-    <div class="card">
-        <h3>@(_editingId is null ? "新增劇本" : "編輯劇本")</h3>
+
+    <div class="card sticky @(_editingId is not null ? "highlight" : "")">
+        <div class="card-header">
+            <h3><Icon Name="@(_editingId is null ? "plus" : "edit")" />@(_editingId is null ? "新增劇本" : $"編輯「{_form.Name}」")</h3>
+            @if (_editingId is not null) { <button class="ghost icon-only" aria-label="取消編輯" @onclick="Reset"><Icon Name="close" /></button> }
+        </div>
         <div class="grid-form">
             <label>名稱<input @bind="_form.Name" /></label>
-            <label>時長（秒）<input type="number" min="1" max="3600" @bind="_form.DurationSeconds" /></label>
-            <label>Seed<input type="number" @bind="_form.Seed" /></label>
+            <label>時長（秒）<input type="number" min="1" max="3600" @bind="_form.DurationSeconds" /><span class="hint">1–3600</span></label>
+            <label>Seed<input type="number" @bind="_form.Seed" /><span class="hint">相同 seed 產生相同資料</span></label>
             <label>說明<input @bind="_form.Description" /></label>
         </div>
-        <label>步驟 JSON<textarea rows="18" @bind="_stepsJson"></textarea></label>
-        <button @onclick="SaveAsync">@(_editingId is null ? "新增" : "儲存")</button>
-        @if (_editingId is not null) { <button class="secondary" @onclick="Reset">取消</button> }
+        <label>步驟 JSON<textarea rows="18" spellcheck="false" @bind="_stepsJson"></textarea></label>
+        <div class="form-actions">
+            <button disabled="@_busy" @onclick="SaveAsync">@if (_busy) { <span class="spinner"></span> } @(_editingId is null ? "新增劇本" : "儲存變更")</button>
+            @if (_editingId is not null) { <button class="secondary" @onclick="Reset">取消</button> }
+        </div>
     </div>
 </div>
 
 @code {
     private static readonly JsonSerializerOptions Pretty = new(FactoryLabJson.Options) { WriteIndented = true };
-
-    private string? _error;
-    private List<ScenarioDto> _scenarios = [];
-    private Guid? _editingId;
-    private UpsertScenarioRequest _form = new();
-    private string _stepsJson = """
+    private const string DefaultStepsJson = """
         [
           { "atSeconds": 10, "deviceCode": "CNC-001", "action": "CounterReset" },
           { "atSeconds": 20, "deviceCode": "CNC-001", "action": "Disconnect", "durationSeconds": 5 }
         ]
         """;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    private string? _error, _info;
+    private bool _loading = true, _busy;
+    private List<ScenarioDto> _scenarios = [];
+    private Guid? _editingId;
+    private UpsertScenarioRequest _form = new();
+    private string _stepsJson = DefaultStepsJson;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        _loading = false;
+    }
 
     private async Task LoadAsync()
     {
@@ -74,31 +114,42 @@
     private void Edit(ScenarioDto s)
     {
         _editingId = s.Id;
+        _info = null;
         _form = new UpsertScenarioRequest { Name = s.Name, Description = s.Description, DurationSeconds = s.DurationSeconds, Seed = s.Seed };
         _stepsJson = JsonSerializer.Serialize(s.Steps, Pretty);
     }
 
-    private void Reset() { _editingId = null; _form = new(); }
+    private void Reset() { _editingId = null; _form = new(); _stepsJson = DefaultStepsJson; }
 
     private async Task SaveAsync()
     {
-        _error = null;
+        _error = _info = null;
+        _busy = true;
         try
         {
             _form.Steps = JsonSerializer.Deserialize<List<ScenarioStepConfig>>(_stepsJson, FactoryLabJson.Options) ?? [];
+            var name = _form.Name;
+            var updating = _editingId is not null;
             if (_editingId is { } id) await Api.UpdateScenarioAsync(id, _form);
             else await Api.CreateScenarioAsync(_form);
             Reset();
+            _info = updating ? $"已更新劇本「{name}」。" : $"已新增劇本「{name}」。";
             await LoadAsync();
         }
         catch (JsonException ex) { _error = $"JSON 格式錯誤：{ex.Message}"; }
         catch (Exception ex) { _error = ex.Message; }
+        finally { _busy = false; }
     }
 
     private async Task DeleteAsync(Guid id)
     {
         _error = null;
-        try { await Api.DeleteScenarioAsync(id); await LoadAsync(); }
+        try
+        {
+            await Api.DeleteScenarioAsync(id);
+            if (_editingId == id) Reset();
+            await LoadAsync();
+        }
         catch (Exception ex) { _error = ex.Message; }
     }
 }
