@@ -7,7 +7,7 @@
 
 > 本工具僅供本機或使用者授權的測試環境使用；預設只綁定 `127.0.0.1`，且不連外部 MQTT broker（見 [ADR-0003](docs/adr/0003-messaging-topology.md)）。
 
-**目錄**：[畫面](#畫面) · [架構](#架構) · [需求](#需求) · [一鍵啟動](#一鍵啟動) · [本機開發](#本機開發) · [快速體驗](#快速體驗) · [模擬生命週期](#模擬生命週期) · [API](#apiapiv1) · [MQTT](#mqtt) · [限制](#限制mvp) · [設備問答助理](#設備問答助理選用) · [測試](#測試) · [CI 與分支流程](#ci-與分支流程) · [授權](#授權)
+**目錄**：[畫面](#畫面) · [架構](#架構) · [技術棧](#技術棧) · [需求](#需求) · [一鍵啟動](#一鍵啟動) · [本機開發](#本機開發) · [快速體驗](#快速體驗) · [模擬生命週期](#模擬生命週期) · [API](#apiapiv1) · [MQTT](#mqtt) · [限制](#限制mvp) · [設備問答助理](#設備問答助理選用) · [測試](#測試) · [CI 與分支流程](#ci-與分支流程) · [授權](#授權)
 
 ## 畫面
 
@@ -24,6 +24,23 @@
 ![設備問答](docs/images/assistant.gif)
 
 ## 架構
+
+### 技術棧
+
+| 類別 | 技術 |
+|---|---|
+| 執行環境 | .NET 10（C#）、ASP.NET Core |
+| API | FastEndpoints 9（REST + Swagger）、FluentValidation、SignalR |
+| 前端 | Blazor Server（Interactive Server） |
+| 資料庫 | PostgreSQL 17、EF Core 10（Npgsql，每個模組一個 schema） |
+| 訊息 | RabbitMQ 4（AMQP + MQTT plugin）、RabbitMQ.Client 7、MQTTnet 5、Outbox / Inbox 模式 |
+| AI 助理（選用） | Ollama（本地 LLM）、Microsoft.Extensions.AI、OllamaSharp、Markdig |
+| 測試 | xUnit、Testcontainers（PostgreSQL / RabbitMQ）、NetArchTest（架構規則） |
+| 部署 / CI | Docker Compose、GitHub Actions（建置、測試、映像檔、煙霧測試） |
+
+套件的確切版本集中在 [`Directory.Packages.props`](Directory.Packages.props)。
+
+### 系統架構
 
 ```mermaid
 flowchart LR
