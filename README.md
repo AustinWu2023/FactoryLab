@@ -7,7 +7,7 @@
 
 > 本工具僅供本機或使用者授權的測試環境使用；預設只綁定 `127.0.0.1`，且不連外部 MQTT broker（見 [ADR-0003](docs/adr/0003-messaging-topology.md)）。
 
-**目錄**：[畫面](#畫面) · [架構](#架構) · [需求](#需求) · [一鍵啟動](#一鍵啟動) · [本機開發](#本機開發) · [快速體驗](#快速體驗) · [模擬生命週期](#模擬生命週期) · [API](#apiapiv1) · [MQTT](#mqtt) · [限制](#限制mvp) · [測試](#測試) · [CI 與分支流程](#ci-與分支流程)
+**目錄**：[畫面](#畫面) · [架構](#架構) · [需求](#需求) · [一鍵啟動](#一鍵啟動) · [本機開發](#本機開發) · [快速體驗](#快速體驗) · [模擬生命週期](#模擬生命週期) · [API](#apiapiv1) · [MQTT](#mqtt) · [限制](#限制mvp) · [測試](#測試) · [CI 與分支流程](#ci-與分支流程) · [授權](#授權)
 
 ## 畫面
 
@@ -280,3 +280,7 @@ flowchart LR
 | `dev` | Build + unit/architecture tests、Integration tests、Docker images build |
 | `staging` | 上述三項 + Smoke test (docker compose) + Promotion flow（只接受來自 `dev`） |
 | `main` | 上述三項 + Smoke test (docker compose) + Promotion flow（只接受來自 `staging`） |
+
+## 授權
+
+[MIT](LICENSE)
