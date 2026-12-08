@@ -10,6 +10,12 @@ builder.Services.AddHttpClient<FactoryLabApiClient>(c =>
     c.Timeout = TimeSpan.FromSeconds(30);
 });
 builder.Services.AddScoped<MonitoringClient>();
+// The conversational assistant is a separate host; the Web only needs its URL.
+builder.Services.AddHttpClient<AssistantClient>(c =>
+{
+    c.BaseAddress = new Uri(builder.Configuration["Assistant:BaseUrl"] ?? "http://localhost:5082");
+    c.Timeout = TimeSpan.FromMinutes(5);
+});
 
 var app = builder.Build();
 
