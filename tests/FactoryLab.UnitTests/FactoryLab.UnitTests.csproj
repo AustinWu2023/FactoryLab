@@ -18,6 +18,8 @@
     <ProjectReference Include="../../src/Shared/FactoryLab.SharedKernel/FactoryLab.SharedKernel.csproj" />
     <ProjectReference Include="../../src/Modules/FactoryLab.Modules.Simulation/FactoryLab.Modules.Simulation.csproj" />
     <ProjectReference Include="../../src/Modules/FactoryLab.Modules.Device/FactoryLab.Modules.Device.csproj" />
+    <ProjectReference Include="../../src/Hosts/FactoryLab.Assistant/FactoryLab.Assistant.csproj" />
+    <ProjectReference Include="../../src/Hosts/FactoryLab.Web/FactoryLab.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -25,6 +25,7 @@
     <ProjectReference Include="../../src/Shared/FactoryLab.Contracts/FactoryLab.Contracts.csproj" />
     <ProjectReference Include="../../src/Shared/FactoryLab.SharedKernel/FactoryLab.SharedKernel.csproj" />
     <ProjectReference Include="../../src/Hosts/FactoryLab.Simulation.Worker/FactoryLab.Simulation.Worker.csproj" />
+    <ProjectReference Include="../../src/Hosts/FactoryLab.Assistant/FactoryLab.Assistant.csproj" />
   </ItemGroup>
 
   <ItemGroup>

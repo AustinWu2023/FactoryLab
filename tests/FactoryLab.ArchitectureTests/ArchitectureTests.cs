@@ -106,6 +106,17 @@ public class ArchitectureTests
     }
 
     [Fact]
+    public void Assistant_is_a_standalone_http_client_of_the_api()
+    {
+        // The Assistant host only reads through the public HTTP API: no modules, database, broker or API host.
+        var assistant = typeof(Assistant.AssistantChatService).Assembly;
+        var references = assistant.GetReferencedAssemblies().Select(r => r.Name!).ToList();
+        string[] forbidden = ["FactoryLab.Modules", "FactoryLab.Infrastructure", "FactoryLab.Simulation", "FactoryLab.Api",
+            "Microsoft.EntityFrameworkCore", "Npgsql", "RabbitMQ", "MQTTnet", "FastEndpoints"];
+        Assert.DoesNotContain(references, r => forbidden.Any(f => r.StartsWith(f, StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public void Messaging_infrastructure_does_not_depend_on_modules()
     {
         var result = Types.InAssembly(Messaging).ShouldNot().HaveDependencyOn("FactoryLab.Modules").GetResult();

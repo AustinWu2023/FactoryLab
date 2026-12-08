@@ -1,13 +1,13 @@
 # FactoryLab
 
 > **FactoryLab** is an industrial device data simulator. Virtual CNC, PLC and sensor devices publish telemetry over MQTT, driven by scripted scenarios that can inject faults such as duplicates, sequence gaps, out-of-order messages and device disconnects, so you can test how robust your MES / IoT receiving system really is.
-> Built with .NET 10 (modular monolith, FastEndpoints), Blazor Server, RabbitMQ (AMQP + MQTT plugin) and PostgreSQL, using the outbox/inbox pattern for reliable messaging. Runs locally with a single `docker compose up`.
+> Built with .NET 10 (modular monolith, FastEndpoints), Blazor Server, RabbitMQ (AMQP + MQTT plugin) and PostgreSQL, using the outbox/inbox pattern for reliable messaging. Runs locally with a single `docker compose up`. An optional assistant lets you ask about devices and live data in plain language, answered by a local LLM (Ollama) through read-only tool calls.
 
 工業設備資料模擬平台（MVP，Phase 0–3）。以虛擬 CNC / PLC / Sensor 設備透過 MQTT 發送遙測，並以 AMQP 控制模擬生命週期，供接收端系統做功能與穩健性測試。
 
 > 本工具僅供本機或使用者授權的測試環境使用；預設只綁定 `127.0.0.1`，且不連外部 MQTT broker（見 [ADR-0003](docs/adr/0003-messaging-topology.md)）。
 
-**目錄**：[畫面](#畫面) · [架構](#架構) · [需求](#需求) · [一鍵啟動](#一鍵啟動) · [本機開發](#本機開發) · [快速體驗](#快速體驗) · [模擬生命週期](#模擬生命週期) · [API](#apiapiv1) · [MQTT](#mqtt) · [限制](#限制mvp) · [測試](#測試) · [CI 與分支流程](#ci-與分支流程) · [授權](#授權)
+**目錄**：[畫面](#畫面) · [架構](#架構) · [需求](#需求) · [一鍵啟動](#一鍵啟動) · [本機開發](#本機開發) · [快速體驗](#快速體驗) · [模擬生命週期](#模擬生命週期) · [API](#apiapiv1) · [MQTT](#mqtt) · [限制](#限制mvp) · [設備問答助理](#設備問答助理選用) · [測試](#測試) · [CI 與分支流程](#ci-與分支流程) · [授權](#授權)
 
 ## 畫面
 
@@ -18,6 +18,10 @@
 執行詳情：發送計數、劇本注入的故障，以及設備斷線（MQTT Last Will）即時反映。
 
 ![模擬執行詳情](docs/images/run-detail.png)
+
+設備問答（選用）：用對話查詢設備、即時數值與模擬執行，由本地 LLM 呼叫唯讀工具取得資料（見[設備問答助理](#設備問答助理選用)）。
+
+![設備問答](docs/images/assistant.gif)
 
 ## 架構
 
@@ -50,6 +54,7 @@ flowchart TB
         Api["FactoryLab.Api"]
         Worker["FactoryLab.Simulation.Worker"]
         Web["FactoryLab.Web"]
+        Assistant["FactoryLab.Assistant"]
     end
     subgraph modules["Modules（互不引用）"]
         M1["Factory"]
@@ -68,6 +73,7 @@ flowchart TB
     Worker --> Core
     Worker --> Msg
     Web --> Contracts
+    Assistant --> Contracts
     Worker --> Contracts
     modules --> Contracts
     M2 & M3 & M4 & M5 --> Core
@@ -81,6 +87,7 @@ flowchart TB
 | `src/Hosts/FactoryLab.Api` | Composition root；REST API、SignalR hub、DB 初始化、Outbox 派送、事件消費 |
 | `src/Hosts/FactoryLab.Simulation.Worker` | 執行模擬、每台設備一個 MQTT client、心跳 |
 | `src/Hosts/FactoryLab.Web` | Blazor Server 管理介面（只透過 API 存取） |
+| `src/Hosts/FactoryLab.Assistant` | 選用的設備問答助理：本地 LLM（Ollama）+ 唯讀 Tool Use，只透過 HTTP 讀取 API |
 | `src/Modules/*` | Factory / Template / Device / Scenario / Simulation / Monitoring 六個模組 |
 | `src/Simulation/FactoryLab.Simulation.Core` | 純模擬引擎、產生器、狀態機、驗證器 |
 | `src/Shared/*` | SharedKernel、Contracts（訊息、DTO、模組介面） |
@@ -125,6 +132,7 @@ docker compose up -d postgres rabbitmq
 dotnet run --project src/Hosts/FactoryLab.Api
 dotnet run --project src/Hosts/FactoryLab.Simulation.Worker
 dotnet run --project src/Hosts/FactoryLab.Web
+dotnet run --project src/Hosts/FactoryLab.Assistant   # 選用，需要 Ollama，見下方「設備問答助理」
 ```
 
 連線字串與帳密以環境變數或 user-secrets 覆寫（`ConnectionStrings__Postgres`、`RabbitMq__Password`、`Mqtt__Password` 等）。
@@ -250,6 +258,40 @@ MQTT 的 `/` 對應 AMQP routing key 的 `.`，因此所有代號只允許 `[A-Z
 | 單次 run 長度 | 3600 秒 |
 
 Worker 重啟不續跑；保證為「至少一次 + 冪等處理」，不是 exactly-once。
+
+## 設備問答助理（選用）
+
+Web 的「設備問答」頁（`/assistant`）可以用對話查詢設備、即時數值與模擬執行，例如「目前有哪些設備？」「有沒有設備斷線？」。每則回答下方會列出模型查詢了哪些工具，以及使用的模型與耗時（操作畫面見[畫面](#畫面)）。
+
+```mermaid
+flowchart LR
+    web["Blazor Web :5081<br/>/assistant"] -- "POST /api/v1/assistant/chat" --> asst["FactoryLab.Assistant :5082"]
+    asst -- "Tool Use（function calling）" --> llm["Ollama :11434<br/>本地模型"]
+    asst -- "唯讀 GET /api/v1/*" --> api["FactoryLab.Api :5080"]
+```
+
+- **獨立的 host**：不引用任何模組、資料庫或 RabbitMQ，只透過公開 API 讀取資料（由架構測試保證）。沒啟動時，其他功能照常運作。
+- **唯讀**：模型只能呼叫 `list_factories`、`list_devices`、`get_device`、`get_live_status`、`list_simulation_runs` 這幾個工具；新增、修改或啟動模擬會請使用者到對應頁面操作。
+- **無狀態**：對話紀錄存在 Web 頁面，每次提問都送出完整對話（最多保留最近 20 則）。
+- **限制**：即時數值只有每台設備「最近一筆」遙測，系統不保存歷史，所以無法回答趨勢類問題。
+
+需求：[Ollama](https://ollama.com) 已啟動，並已下載一個支援 tools 的模型（預設 `qwen3.6:35b-a3b`，可用 `ollama show <model>` 確認 Capabilities 有 `tools`）。
+
+```bash
+# 本機開發
+dotnet run --project src/Hosts/FactoryLab.Assistant
+
+# Docker：assistant 屬於 compose profile，預設不啟動
+docker compose --profile assistant up -d --build
+```
+
+| 設定 | 預設值 | 說明 |
+|---|---|---|
+| `Ollama__Endpoint` | `http://localhost:11434`（Docker：`http://host.docker.internal:11434`） | Ollama 位址 |
+| `Ollama__Model` | `qwen3.6:35b-a3b` | 模型名稱 |
+| `Ollama__Think` | `false` | 開啟推理模式：較慢，但多步驟問題比較準 |
+| `Assistant__ApiBaseUrl` | `http://localhost:5080` | FactoryLab API 位址 |
+| Web 的 `Assistant__BaseUrl` | `http://localhost:5082` | Web 連到 Assistant 的位址 |
 
 ## 測試
 
