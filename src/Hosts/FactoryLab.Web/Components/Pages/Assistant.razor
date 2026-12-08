@@ -1,0 +1,140 @@
+@page "/assistant"
+@implements IDisposable
+@inject AssistantClient AssistantApi
+
+<PageTitle>設備問答 · FactoryLab</PageTitle>
+<PageHeader Subtitle="用對話查詢設備、即時數據與模擬執行。由本地 LLM 透過唯讀工具查詢 FactoryLab API，不會修改任何資料。">
+    <Title>設備問答</Title>
+    <Actions>
+        @if (_messages.Count > 0)
+        {
+            <button class="secondary" disabled="@_busy" @onclick="Clear"><Icon Name="trash" />清除對話</button>
+        }
+    </Actions>
+</PageHeader>
+<ErrorBanner @bind-Message="_error" />
+
+<div class="card chat">
+    @* column-reverse keeps the scroll position pinned to the newest message without any JS. *@
+    <div class="chat-log">
+    <div class="chat-thread @(_messages.Count == 0 ? "centered" : null)" aria-live="polite">
+        @if (_messages.Count == 0)
+        {
+            <EmptyState Title="想知道什麼？" IconName="chat">
+                <p>例如：</p>
+                <div class="chat-suggestions">
+                    @foreach (var q in Suggestions)
+                    {
+                        <button class="secondary small" disabled="@_busy" @onclick="() => SendAsync(q)">@q</button>
+                    }
+                </div>
+            </EmptyState>
+        }
+        @foreach (var m in _messages)
+        {
+            <div class="chat-msg @m.Role">
+                @if (m.Role == AssistantRoles.User)
+                {
+                    <div class="chat-bubble">@m.Content</div>
+                }
+                else
+                {
+                    <div class="chat-bubble markdown">@ChatMarkdown.ToHtml(m.Content)</div>
+                    @if (m.Meta is { } meta)
+                    {
+                        <div class="chat-meta">
+                            @if (meta.ToolCalls.Count > 0)
+                            {
+                                <span>已查詢：</span>
+                                @foreach (var t in meta.ToolCalls.Distinct()) { <code>@t</code> }
+                                <span>·</span>
+                            }
+                            <span>@meta.Model · @meta.ElapsedSeconds.ToString("0.0") 秒</span>
+                        </div>
+                    }
+                }
+            </div>
+        }
+        @if (_busy)
+        {
+            <div class="chat-msg assistant">
+                <div class="chat-bubble thinking"><span class="dot"></span><span class="dot"></span><span class="dot"></span> 查詢中…</div>
+            </div>
+        }
+    </div>
+    </div>
+
+    <form class="chat-input" @onsubmit="() => SendAsync(_draft)">
+        <input @ref="_input" @bind="_draft" @bind:event="oninput" placeholder="輸入問題，按 Enter 送出" maxlength="2000" disabled="@_busy" aria-label="問題" autocomplete="off" />
+        <button type="submit" disabled="@(_busy || string.IsNullOrWhiteSpace(_draft))"><Icon Name="send" />送出</button>
+    </form>
+</div>
+
+@code {
+    private static readonly string[] Suggestions =
+    [
+        "目前有哪些設備？",
+        "CNC 設備最新的數據是多少？",
+        "有沒有設備斷線？",
+        "最近一次模擬執行的結果如何？",
+    ];
+
+    private sealed record Entry(string Role, string Content, AssistantChatResponse? Meta = null);
+
+    private readonly List<Entry> _messages = [];
+    private readonly CancellationTokenSource _cts = new();
+    private string _draft = "";
+    private bool _busy;
+    private bool _focusInput;
+    private ElementReference _input;
+    private string? _error;
+
+    private async Task SendAsync(string text)
+    {
+        text = text.Trim();
+        if (_busy || text.Length == 0) return;
+
+        _error = null;
+        _draft = "";
+        _messages.Add(new Entry(AssistantRoles.User, text));
+        _busy = true;
+        try
+        {
+            var history = _messages.Select(m => new AssistantChatMessage(m.Role, m.Content)).ToList();
+            var response = await AssistantApi.ChatAsync(history, _cts.Token);
+            _messages.Add(new Entry(AssistantRoles.Assistant, response.Reply, response));
+        }
+        catch (ApiException ex)
+        {
+            // Drop the unanswered question so the conversation sent next time stays user/assistant alternating.
+            _messages.RemoveAt(_messages.Count - 1);
+            _draft = text;
+            _error = ex.Message;
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested) { }
+        finally
+        {
+            _busy = false;
+            _focusInput = true;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusInput) return;
+        _focusInput = false;
+        await _input.FocusAsync();
+    }
+
+    private void Clear()
+    {
+        _messages.Clear();
+        _error = null;
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}
