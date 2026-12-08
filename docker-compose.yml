@@ -110,8 +110,35 @@ services:
       <<: *dotnet-env
       ASPNETCORE_HTTP_PORTS: "8080"
       Api__BaseUrl: http://api:8080
+      Assistant__BaseUrl: http://assistant:8080
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-5081}:8080"
+    depends_on:
+      api: { condition: service_healthy }
+
+  # Optional conversational assistant (needs Ollama on the host). Start with: docker compose --profile assistant up -d
+  assistant:
+    profiles: [assistant]
+    build:
+      context: .
+      dockerfile: docker/dotnet/Dockerfile
+      args:
+        PROJECT: src/Hosts/FactoryLab.Assistant/FactoryLab.Assistant.csproj
+        ASSEMBLY: FactoryLab.Assistant
+        RUNTIME_IMAGE: aspnet
+    image: factorylab/assistant:dev
+    environment:
+      <<: *dotnet-env
+      ASPNETCORE_HTTP_PORTS: "8080"
+      TZ: ${TZ:-Asia/Taipei}
+      Assistant__ApiBaseUrl: http://api:8080
+      Ollama__Endpoint: ${OLLAMA_ENDPOINT:-http://host.docker.internal:11434}
+      Ollama__Model: ${OLLAMA_MODEL:-qwen3.6:35b-a3b}
+      Ollama__Think: ${OLLAMA_THINK:-false}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${ASSISTANT_PORT:-5082}:8080"
     depends_on:
       api: { condition: service_healthy }
 

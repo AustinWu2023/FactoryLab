@@ -53,6 +53,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "samples", "samples", "{5D20
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FactoryLab.MqttSubscriber", "samples\FactoryLab.MqttSubscriber\FactoryLab.MqttSubscriber.csproj", "{6BBA26B7-1EED-4685-8B6F-7B43211A3A3F}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FactoryLab.Assistant", "src\Hosts\FactoryLab.Assistant\FactoryLab.Assistant.csproj", "{CE707D26-C6E2-4AF8-9990-7F1E98B85417}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -267,6 +269,18 @@ Global
 		{6BBA26B7-1EED-4685-8B6F-7B43211A3A3F}.Release|x64.Build.0 = Release|Any CPU
 		{6BBA26B7-1EED-4685-8B6F-7B43211A3A3F}.Release|x86.ActiveCfg = Release|Any CPU
 		{6BBA26B7-1EED-4685-8B6F-7B43211A3A3F}.Release|x86.Build.0 = Release|Any CPU
+		{CE707D26-C6E2-4AF8-9990-7F1E98B85417}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CE707D26-C6E2-4AF8-9990-7F1E98B85417}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CE707D26-C6E2-4AF8-9990-7F1E98B85417}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{CE707D26-C6E2-4AF8-9990-7F1E98B85417}.Debug|x64.Build.0 = Debug|Any CPU
+		{CE707D26-C6E2-4AF8-9990-7F1E98B85417}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{CE707D26-C6E2-4AF8-9990-7F1E98B85417}.Debug|x86.Build.0 = Debug|Any CPU
+		{CE707D26-C6E2-4AF8-9990-7F1E98B85417}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CE707D26-C6E2-4AF8-9990-7F1E98B85417}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CE707D26-C6E2-4AF8-9990-7F1E98B85417}.Release|x64.ActiveCfg = Release|Any CPU
+		{CE707D26-C6E2-4AF8-9990-7F1E98B85417}.Release|x64.Build.0 = Release|Any CPU
+		{CE707D26-C6E2-4AF8-9990-7F1E98B85417}.Release|x86.ActiveCfg = Release|Any CPU
+		{CE707D26-C6E2-4AF8-9990-7F1E98B85417}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -294,5 +308,6 @@ Global
 		{3BF60E8A-AC56-48AB-88E7-3E84D70CAB05} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{1AE4A225-00D9-4BFE-98E9-41120F4D068C} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{6BBA26B7-1EED-4685-8B6F-7B43211A3A3F} = {5D20AA90-6969-D8BD-9DCD-8634F4692FDA}
+		{CE707D26-C6E2-4AF8-9990-7F1E98B85417} = {C79C3622-AC92-5B3C-4F71-0BD0E7B3816F}
 	EndGlobalSection
 EndGlobal
