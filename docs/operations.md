@@ -11,6 +11,17 @@ docker compose down               # 停止（保留資料）
 docker compose down -v            # 停止並刪除資料 volume（不可復原）
 ```
 
+| 服務 | 位址 |
+|---|---|
+| Web 管理介面 | http://127.0.0.1:5081 |
+| API / Swagger | http://127.0.0.1:5080/swagger |
+| 健康檢查 | http://127.0.0.1:5080/health/live 、 `/health/ready` |
+| RabbitMQ 管理介面 | http://127.0.0.1:15672 （帳密取自 `.env`） |
+| MQTT | `127.0.0.1:1883`（帳密同 RabbitMQ） |
+| PostgreSQL | `127.0.0.1:5432` |
+
+首次啟動會自動 migration 並建立示範資料（工廠 F1、產線 L1、CNC-001 / PLC-001 / SENSOR-001、劇本「CNC failure demo」）。
+
 啟動順序由 healthcheck 控制：postgres、rabbitmq → api（migration + seed + 拓撲宣告）→ worker、web。
 
 ```mermaid
