@@ -13,6 +13,15 @@ docker compose down -v            # 停止並刪除資料 volume（不可復原�
 
 啟動順序由 healthcheck 控制：postgres、rabbitmq → api（migration + seed + 拓撲宣告）→ worker、web。
 
+```mermaid
+flowchart LR
+    pg[("postgres")] --> api["api<br/>migration + seed + 拓撲宣告"]
+    rmq["rabbitmq<br/>+ MQTT plugin"] --> api
+    rmq --> worker["worker"]
+    api --> worker
+    api --> web["web"]
+```
+
 ## 2. 典型流程（Web）
 
 1. 開啟 http://127.0.0.1:5081 。
@@ -31,6 +40,16 @@ dotnet run --project samples/FactoryLab.MqttSubscriber -- localhost 1883 factory
 
 訂閱者會標示重複（duplicate）、跳號（gap）、亂序（out-of-order），以及 Last Will（設備離線）。
 以示範劇本「CNC failure demo」實測可觀察到上述各類事件。
+
+MQTT 訊息的路由（`/` 對應 AMQP routing key 的 `.`）：
+
+```mermaid
+flowchart LR
+    dev["CNC-001"] -- "factory/F1/L1/CNC-001/telemetry" --> t{{"amq.topic"}}
+    t -- "routing key<br/>factory.F1.L1.CNC-001.telemetry" --> mon[["factorylab.api.monitoring<br/>上限 10000 / drop-head"]]
+    t -- "factory/#" --> ext(["外部 MQTT 訂閱者"])
+    mon --> api["API 監控 → DB snapshot + SignalR"]
+```
 
 ## 4. 健康檢查與監看
 
