@@ -1,10 +1,23 @@
 # FactoryLab
 
+> **FactoryLab** is an industrial device data simulator. Virtual CNC, PLC and sensor devices publish telemetry over MQTT, driven by scripted scenarios that can inject faults such as duplicates, sequence gaps, out-of-order messages and device disconnects, so you can test how robust your MES / IoT receiving system really is.
+> Built with .NET 10 (modular monolith, FastEndpoints), Blazor Server, RabbitMQ (AMQP + MQTT plugin) and PostgreSQL, using the outbox/inbox pattern for reliable messaging. Runs locally with a single `docker compose up`.
+
 工業設備資料模擬平台（MVP，Phase 0–3）。以虛擬 CNC / PLC / Sensor 設備透過 MQTT 發送遙測，並以 AMQP 控制模擬生命週期，供接收端系統做功能與穩健性測試。
 
 > 本工具僅供本機或使用者授權的測試環境使用；預設只綁定 `127.0.0.1`，且不連外部 MQTT broker（見 [ADR-0003](docs/adr/0003-messaging-topology.md)）。
 
-**目錄**：[架構](#架構) · [需求](#需求) · [一鍵啟動](#一鍵啟動) · [本機開發](#本機開發) · [快速體驗](#快速體驗) · [模擬生命週期](#模擬生命週期) · [API](#apiapiv1) · [MQTT](#mqtt) · [限制](#限制mvp) · [測試](#測試) · [CI 與分支流程](#ci-與分支流程)
+**目錄**：[畫面](#畫面) · [架構](#架構) · [需求](#需求) · [一鍵啟動](#一鍵啟動) · [本機開發](#本機開發) · [快速體驗](#快速體驗) · [模擬生命週期](#模擬生命週期) · [API](#apiapiv1) · [MQTT](#mqtt) · [限制](#限制mvp) · [測試](#測試) · [CI 與分支流程](#ci-與分支流程)
+
+## 畫面
+
+總覽：Worker 狀態、目前執行進度與各設備即時數值（透過 SignalR 每秒更新）。
+
+![總覽 Dashboard](docs/images/dashboard.png)
+
+執行詳情：發送計數、劇本注入的故障，以及設備斷線（MQTT Last Will）即時反映。
+
+![模擬執行詳情](docs/images/run-detail.png)
 
 ## 架構
 
