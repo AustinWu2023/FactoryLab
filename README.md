@@ -1,8 +1,23 @@
 # FactoryLab
 
+> **FactoryLab** is an industrial device data simulator. Virtual CNC, PLC and sensor devices publish telemetry over MQTT, driven by scripted scenarios that can inject faults such as duplicates, sequence gaps, out-of-order messages and device disconnects, so you can test how robust your MES / IoT receiving system really is.
+> Built with .NET 10 (modular monolith, FastEndpoints), Blazor Server, RabbitMQ (AMQP + MQTT plugin) and PostgreSQL, using the outbox/inbox pattern for reliable messaging. Runs locally with a single `docker compose up`.
+
 工業設備資料模擬平台（MVP，Phase 0–3）。以虛擬 CNC / PLC / Sensor 設備透過 MQTT 發送遙測，並以 AMQP 控制模擬生命週期，供接收端系統做功能與穩健性測試。
 
 > 本工具僅供本機或使用者授權的測試環境使用；預設只綁定 `127.0.0.1`，且不連外部 MQTT broker（見 [ADR-0003](docs/adr/0003-messaging-topology.md)）。
+
+**目錄**：[畫面](#畫面) · [架構](#架構) · [需求](#需求) · [一鍵啟動](#一鍵啟動) · [本機開發](#本機開發) · [快速體驗](#快速體驗) · [模擬生命週期](#模擬生命週期) · [API](#apiapiv1) · [MQTT](#mqtt) · [限制](#限制mvp) · [測試](#測試) · [CI 與分支流程](#ci-與分支流程) · [授權](#授權)
+
+## 畫面
+
+總覽：Worker 狀態、目前執行進度與各設備即時數值（透過 SignalR 每秒更新）。
+
+![總覽 Dashboard](docs/images/dashboard.png)
+
+執行詳情：發送計數、劇本注入的故障，以及設備斷線（MQTT Last Will）即時反映。
+
+![模擬執行詳情](docs/images/run-detail.png)
 
 ## 架構
 
@@ -71,6 +86,7 @@ flowchart TB
 | `src/Shared/*` | SharedKernel、Contracts（訊息、DTO、模組介面） |
 | `src/Infrastructure/FactoryLab.Infrastructure.Messaging` | RabbitMQ.Client / MQTTnet 封裝 |
 | `samples/FactoryLab.MqttSubscriber` | 外部訂閱範例（偵測重複、跳號、亂序、LWT） |
+| `samples/scenarios` | 範例劇本 JSON，可直接 `POST /api/v1/scenarios` 匯入（見 [samples/README.md](samples/README.md)） |
 
 設計決策見 [docs/adr](docs/adr/README.md)，操作說明見 [docs/operations.md](docs/operations.md)，進度見 [docs/checklist.md](docs/checklist.md)。
 
@@ -96,16 +112,7 @@ docker compose ps           # 5 個服務皆應為 healthy / running
 | MQTT | `127.0.0.1:1883`（帳密同 RabbitMQ） |
 | PostgreSQL | `127.0.0.1:5432` |
 
-啟動順序（由 healthcheck 控制）：
-
-```mermaid
-flowchart LR
-    pg[("postgres")] --> api["api<br/>migration + seed + 拓撲宣告"]
-    rmq["rabbitmq<br/>+ MQTT plugin"] --> api
-    rmq --> worker["worker"]
-    api --> worker
-    api --> web["web"]
-```
+啟動順序由 healthcheck 控制：postgres、rabbitmq → api（migration + seed + 拓撲宣告）→ worker、web（圖見 [docs/operations.md](docs/operations.md#1-啟動與停止)）。
 
 首次啟動會自動 migration 並建立示範資料（工廠 F1、產線 L1、CNC-001 / PLC-001 / SENSOR-001、劇本「CNC failure demo」）。
 
@@ -128,7 +135,7 @@ dotnet run --project src/Hosts/FactoryLab.Web
 # 另一個終端機：外部訂閱 90 秒（密碼取自 .env 的 RABBITMQ_PASSWORD）
 dotnet run --project samples/FactoryLab.MqttSubscriber -- localhost 1883 factorylab <密碼> 'factory/#' 90
 
-# 啟動示範劇本（回 202 與 runId）；deviceIds 省略 = 全部啟用中的設備
+# 啟動示範劇本（回 202 與 runId）；scenarioId 為 seed 建立的「CNC failure demo」，deviceIds 省略 = 全部啟用中的設備
 curl -s -X POST http://127.0.0.1:5080/api/v1/simulation-runs \
   -H 'Content-Type: application/json' -H "Idempotency-Key: $(uuidgen)" \
   -d '{"scenarioId":"00000000-0000-0000-0000-000000005001"}'
@@ -214,15 +221,7 @@ stateDiagram-v2
 
 Topic：`factory/{factory}/{line}/{device}/{telemetry|status|alarm|heartbeat|production}`（代入的是代號，例如 `factory/F1/L1/CNC-001/telemetry`）。
 
-```mermaid
-flowchart LR
-    dev["CNC-001"] -- "factory/F1/L1/CNC-001/telemetry" --> t{{"amq.topic"}}
-    t -- "routing key<br/>factory.F1.L1.CNC-001.telemetry" --> mon[["factorylab.api.monitoring<br/>上限 10000 / drop-head"]]
-    t -- "factory/#" --> ext(["外部 MQTT 訂閱者"])
-    mon --> api["API 監控 → DB snapshot + SignalR"]
-```
-
-MQTT 的 `/` 對應 AMQP routing key 的 `.`，因此所有代號只允許 `[A-Za-z0-9_-]`。
+MQTT 的 `/` 對應 AMQP routing key 的 `.`，因此所有代號只允許 `[A-Za-z0-9_-]`。路由圖見 [docs/operations.md](docs/operations.md#3-外部接收端驗證)。
 
 ```json
 {
@@ -263,6 +262,8 @@ scripts/smoke-test.sh                           # 對已啟動的 docker compose
 
 煙霧測試會檢查 API ready、Web、Worker heartbeat、demo 設備，並啟動一個 10 秒的模擬，確認它 `Completed`、有發送訊息且資料經 MQTT 進到監控。可傳入其他位址：`scripts/smoke-test.sh http://127.0.0.1:5080 http://127.0.0.1:5081`。
 
+## CI 與分支流程
+
 CI（`.github/workflows/ci.yml`）不執行負載測試。PR 一律觸發；push 只在 `main` 觸發；同一個 PR 有新 commit 時會取消舊的 run：
 
 ```mermaid
@@ -279,3 +280,7 @@ flowchart LR
 | `dev` | Build + unit/architecture tests、Integration tests、Docker images build |
 | `staging` | 上述三項 + Smoke test (docker compose) + Promotion flow（只接受來自 `dev`） |
 | `main` | 上述三項 + Smoke test (docker compose) + Promotion flow（只接受來自 `staging`） |
+
+## 授權
+
+[MIT](LICENSE)
