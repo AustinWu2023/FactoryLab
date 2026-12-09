@@ -47,6 +47,7 @@ docker compose up -d --build
 | 範例劇本與外部訂閱者 | [samples/README.md](samples/README.md) |
 | 設計決策（ADR） | [docs/adr](docs/adr/README.md) |
 | 開發進度 | [docs/checklist.md](docs/checklist.md) |
+| 回報安全性問題 | [SECURITY.md](SECURITY.md) |
 
 ## 授權
 
