@@ -19,8 +19,8 @@
 - [x] PostgreSQL + RabbitMQ Testcontainers 整合測試。（12 項）
 
 ## Phase 3 — UI 與情境（MVP）
-- [~] Blazor 管理頁面、SignalR snapshot/reconnect、Dashboard。
-      頁面皆已實作並可建置；SignalR 推送以程式探針驗證（約每秒一次）。**未以瀏覽器實際操作驗證 UI，未有 Playwright E2E。**
+- [x] Blazor 管理頁面、SignalR snapshot/reconnect、Dashboard。
+      以 Playwright 瀏覽器測試驗證（`tests/FactoryLab.E2ETests`，7 項）：導覽、總覽、工廠／產線／工作站、設備 CRUD，以及在瀏覽器啟動模擬、經 SignalR 即時更新到完成。設備模板與測試劇本頁面目前只驗證能正常開啟；SignalR 斷線重連未自動化。
 - [x] Scenario、基本 Fault Injection、範例劇本。（`samples/scenarios/*.json` 匯入回 201）
 - [x] 端對端 smoke test、操作文件、Docker 一鍵啟動驗證。（E2E 整合測試；`docs/operations.md`）
 
@@ -36,7 +36,7 @@
 - `staging` / `main`：另加 Smoke test (docker compose)（`scripts/smoke-test.sh` 對實際 image 做端對端檢查）與 Promotion flow（`staging` 只接受來自 `dev`、`main` 只接受來自 `staging` 的 PR）。
 
 ## 已知限制 / 待辦
-- Blazor UI 需以瀏覽器人工驗證；建議補 Playwright 測試。
+- Playwright 瀏覽器測試只在 docker compose 的 CI job 執行（PR → staging / main、push main），PR → dev 不會執行。
 - 負載測試未執行（100 台設備 × 100 ms 的實際吞吐量與資源使用尚未量測）。
 - Worker 冪等僅限同一程序記憶體（ADR-0004 / ADR-0006）。
 - 自訂非四層結構的 topicTemplate 不會進入監控（ADR-0003）。
