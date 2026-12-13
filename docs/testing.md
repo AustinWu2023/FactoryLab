@@ -7,6 +7,7 @@
 | 日期 | 項目 | 對應變更 | 結果 |
 |---|---|---|---|
 | 2026-12-13 | [AI 助理 Prompt Injection 防護](#2026-12-13ai-助理-prompt-injection-防護) | PR #25 | 全部通過 |
+| 2026-12-13 | [SQL Injection 防護與 Blazor UI 瀏覽器測試](#2026-12-13sql-injection-防護與-blazor-ui-瀏覽器測試) | PR #49、本次 PR | 全部通過 |
 
 新增紀錄時，在上表加一列，並依下方格式寫一節：測試環境、結果總表、每項測試的步驟／預期／實際結果，以及錄影。錄影放在 `docs/images/testing/`。
 
@@ -169,3 +170,109 @@ dotnet test tests/FactoryLab.ArchitectureTests  # 25 個，全部通過
 | `Assistant__SigningKey` 少於 32 字元 | 啟動失敗：`InvalidOperationException: Assistant:SigningKey must be at least 32 bytes` |
 
 驗證失敗的請求在呼叫模型之前就被拒絕，不會送到 Ollama。
+
+---
+
+## 2026-12-13：SQL Injection 防護與 Blazor UI 瀏覽器測試
+
+記錄兩件事：
+
+1. SQL Injection 防護在實際系統中的表現：攻擊字串從 Web 畫面輸入後，只會被當成一般文字存起來。
+2. Playwright 瀏覽器測試（PR #49）自動操作 Blazor 頁面的過程。
+
+### 測試環境
+
+| 項目 | 內容 |
+|---|---|
+| 程式版本 | `dev` @ `f998316`（PR #49 合併後）加上本次分支 |
+| 啟動方式 | `docker compose --profile assistant up -d --build`，全部服務綁定 `127.0.0.1` |
+| 瀏覽器 | Playwright 1.66.0 控制的 Chromium（headless shell v1259），語系 zh-TW |
+| 資料庫 | PostgreSQL 17.12，示範資料（1 座工廠、3 台設備） |
+
+### 結果總表
+
+| # | 測試 | 驗證內容 | 結果 |
+|---|---|---|---|
+| 1 | 在 Web 輸入 SQL Injection 字串 | 攻擊字串原樣存入與顯示，資料表與資料完好 | ✅ 通過 |
+| 2 | 瀏覽器測試：在瀏覽器啟動模擬 | SignalR 即時更新到執行完成 | ✅ 通過 |
+| 3 | 瀏覽器測試：工廠與設備的新增、編輯、刪除 | 表單、兩段式刪除確認、驗證錯誤 | ✅ 通過 |
+| 4 | 瀏覽器測試：導覽與總覽 | 每個頁面都能開啟，Worker 顯示上線 | ✅ 通過 |
+| — | 自動化測試 | SQL Injection 32 項（整合測試）、MQTT 允許清單 23 項（單元測試）、瀏覽器測試 7 項 | ✅ 全部通過 |
+
+測試 1 的錄影中，畫面上方的深色標籤是錄影腳本加上的說明，不是系統畫面的一部分。測試 2～4 的錄影是瀏覽器測試本身的畫面（`FACTORYLAB_E2E_VIDEO`），為了看得清楚，每個操作都放慢了 350 毫秒（`FACTORYLAB_E2E_SLOWMO=350`）。
+
+### 測試 1：在 Web 輸入 SQL Injection 字串
+
+**目的**：確認攻擊字串從使用者介面輸入時，不會被當成 SQL 執行。
+
+**步驟**：
+
+1. 在「工廠與產線」頁面新增兩座工廠，名稱分別是 `x'); DROP TABLE factory.factories; --` 和 `' OR '1'='1`。
+2. 確認名稱的顯示內容，以及原本的示範工廠是否還在。
+3. 到「設備」頁面，確認設備資料是否完好。
+
+**預期**：名稱原樣顯示；工廠只多出剛新增的 2 座；設備數量不變。
+
+**實際結果**：
+
+| 檢查 | 結果 |
+|---|---|
+| 兩個名稱都原樣顯示 | ✅ |
+| 示範工廠 F1 與其產線、工作站都還在 | ✅ |
+| 工廠數量：1 → 3（只多了新增的 2 座） | ✅ |
+| 設備數量：3 → 3 | ✅ |
+
+錄影結束後，測試新增的兩座工廠已透過 API 刪除。
+
+**對照**：為了確認這些字串真的有破壞力，另外在暫時建立的資料庫中，故意用字串串接（有漏洞的寫法）執行。結果 `x'); DELETE FROM devices; --` 把資料表清空，`'); DROP TABLE devices; --` 把資料表刪除。透過 API 送出時則完全沒有作用，原因是 EF Core 一律以參數傳遞輸入值，加上架構測試禁止使用字串 SQL API（`RawSqlTests`）。
+
+![測試 1：在 Web 輸入 SQL Injection 字串](images/testing/sqli-web.gif)
+
+自動化的部分見 `tests/FactoryLab.IntegrationTests/SqlInjectionTests.cs`。它用 12 種攻擊字串，分別測試名稱欄位、`code` 欄位、查詢參數和路由，共 32 項，詳見[開發、測試與 CI](development.md#資安相關測試)。
+
+### 測試 2：在瀏覽器啟動模擬
+
+**對應測試**：`SimulationRunTests.Run_started_in_the_browser_streams_live_data_until_it_completes`
+
+**過程**：
+1. 在「模擬執行」頁面勾選 CNC-001，時長填 6 秒，按「啟動模擬」。
+2. 頁面自動跳到該次執行的詳細頁，SignalR 顯示「已連線」，設備卡片的遙測值即時更新。
+3. 執行結束後，狀態自動變成「已完成」，不需要重新整理頁面。
+4. 回到列表，這次執行出現在執行紀錄中。
+
+![測試 2：在瀏覽器啟動模擬](images/testing/e2e-simulation-run.gif)
+
+### 測試 3：工廠與設備的新增、編輯、刪除
+
+**對應測試**：`FactoryTests`（2 項）、`DeviceTests`（1 項），錄影依序播放。
+
+**過程**：
+
+1. 建立工廠 → 產線 → 工作站，再用兩段式確認由下往上刪除。
+2. 輸入不合法的工廠 `code`，顯示驗證錯誤後關閉提示。
+3. 新增一台感測器設備：模板清單會依類型篩選。接著搜尋、改名，最後刪除。
+
+![測試 3：工廠與設備的新增、編輯、刪除](images/testing/e2e-factory-device.gif)
+
+### 測試 4：導覽與總覽
+
+**對應測試**：`NavigationTests`（3 項），錄影依序播放。
+
+**過程**：
+
+1. 依序點側邊欄的每個連結，確認頁面標題、網址和瀏覽器分頁標題。
+2. 總覽頁顯示 Worker 上線。
+3. 開啟不存在的網址會顯示「找不到頁面」，按「回到總覽」可以返回。
+
+![測試 4：導覽與總覽](images/testing/e2e-navigation.gif)
+
+### 重新錄影
+
+```bash
+FACTORYLAB_E2E_WEB_URL=http://127.0.0.1:5081 \
+FACTORYLAB_E2E_VIDEO=./e2e-videos FACTORYLAB_E2E_SLOWMO=350 \
+  dotnet test tests/FactoryLab.E2ETests
+```
+
+每項測試會錄成一個 `{類別}.{測試}.webm`，再轉成 GIF 就能放進本文件。
+

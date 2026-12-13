@@ -53,6 +53,8 @@ FACTORYLAB_E2E_WEB_URL=http://127.0.0.1:5081 dotnet test tests/FactoryLab.E2ETes
 | `FACTORYLAB_E2E_API_URL` | API 的網址，只用來準備與清除測試資料 | `http://127.0.0.1:5080` |
 | `FACTORYLAB_E2E_HEADED` | 設為 `1` 會顯示瀏覽器視窗，方便觀察 | 不顯示 |
 | `FACTORYLAB_E2E_ARTIFACTS` | 測試失敗時，截圖與 Playwright trace 的存放位置 | 測試輸出目錄下的 `e2e-artifacts` |
+| `FACTORYLAB_E2E_SLOWMO` | 每個瀏覽器操作放慢的毫秒數，方便觀察或錄影 | 不放慢 |
+| `FACTORYLAB_E2E_VIDEO` | 設定後，每項測試都會錄成 `{類別}.{測試}.webm` 存到這個目錄（範例見[測試紀錄](testing.md#重新錄影)） | 不錄影 |
 
 | 測試 | 驗證內容 |
 |---|---|
@@ -102,3 +104,13 @@ flowchart LR
 [Dependabot](../.github/dependabot.yml) 每週一檢查 NuGet 套件、GitHub Actions、Dockerfile 基底映像與 `docker-compose.yml` 的映像，有新版本時開 PR 到 `dev`。同一類的小版本更新會合併成一個 PR。
 
 儲存庫設定中另外已開啟 Secret scanning 與推送保護（push protection），含金鑰或密碼的 commit 會在 push 時被擋下。
+
+### 資安相關測試
+
+除了上面的掃描，下列測試會隨一般 CI 執行，失敗時 PR 檢查就會失敗：
+
+| 測試 | 位置 | 驗證內容 |
+|---|---|---|
+| 禁用 Raw SQL | `ArchitectureTests/RawSqlTests.cs` | 程式中不得使用 `FromSqlRaw`、`ExecuteSqlRaw` 等字串 SQL API；直接使用 ADO.NET 指令只允許資料庫初始化一處 |
+| SQL Injection | `IntegrationTests/SqlInjectionTests.cs` | 對真實 PostgreSQL 送出 12 種惡意字串（`DROP TABLE`、`' OR '1'='1`、`pg_sleep` 等）：寫進名稱欄位時原樣存入與讀回，資料表與資料筆數不變；放進 `code`、查詢參數或路由時，在執行任何查詢前就被拒絕（400／404） |
+| MQTT broker 允許清單 | `UnitTests/Messaging/MqttHostAllowlistTests.cs` | 預設只能連到 `localhost`、`127.0.0.1`、`rabbitmq`，必須完全相符（不接受前綴、後綴或前後空白）；自訂 `Mqtt__AllowedHosts` 會取代預設清單；不在清單中的主機會讓 Worker 在建立任何網路連線前就啟動失敗 |

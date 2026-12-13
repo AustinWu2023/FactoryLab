@@ -12,6 +12,14 @@ public static class E2ESettings
     /// <summary>Set to 1 to watch the browser while the tests run.</summary>
     public static bool Headed { get; } = Environment.GetEnvironmentVariable("FACTORYLAB_E2E_HEADED") == "1";
 
+    /// <summary>Slows every browser action down by this many milliseconds, to follow a run by eye or on video.</summary>
+    public static float? SlowMo { get; } =
+        float.TryParse(Environment.GetEnvironmentVariable("FACTORYLAB_E2E_SLOWMO"), out var ms) && ms > 0 ? ms : null;
+
+    /// <summary>When set, every test is recorded as {Class}.{Test}.webm in this directory.</summary>
+    public static string? VideoDirectory { get; } =
+        Environment.GetEnvironmentVariable("FACTORYLAB_E2E_VIDEO") is { Length: > 0 } video ? Path.GetFullPath(video) : null;
+
     /// <summary>Traces and screenshots of failed tests go here (uploaded as a CI artifact).</summary>
     public static string ArtifactsDirectory { get; } =
         Environment.GetEnvironmentVariable("FACTORYLAB_E2E_ARTIFACTS") is { Length: > 0 } dir

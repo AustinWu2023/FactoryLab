@@ -19,11 +19,16 @@ public abstract class PageTest(BrowserFixture fixture)
 
     protected async Task RunAsync(Func<IPage, Task> test, [CallerMemberName] string testName = "")
     {
-        await using var context = await fixture.Browser.NewContextAsync(new()
+        var name = $"{GetType().Name}.{testName}";
+        var viewport = new ViewportSize { Width = 1366, Height = 900 };
+        var context = await fixture.Browser.NewContextAsync(new()
         {
             BaseURL = E2ESettings.WebUrl!.ToString(),
             Locale = "zh-TW",
-            ViewportSize = new() { Width = 1366, Height = 900 },
+            ViewportSize = viewport,
+            // Opt-in recording for demos and documentation (FACTORYLAB_E2E_VIDEO); off in CI.
+            RecordVideoDir = E2ESettings.VideoDirectory,
+            RecordVideoSize = E2ESettings.VideoDirectory is null ? null : new() { Width = viewport.Width, Height = viewport.Height },
         });
         await context.Tracing.StartAsync(new() { Screenshots = true, Snapshots = true, Sources = false });
         var page = await context.NewPageAsync();
@@ -39,11 +44,21 @@ public abstract class PageTest(BrowserFixture fixture)
         }
         catch
         {
-            var dir = Path.Combine(E2ESettings.ArtifactsDirectory, $"{GetType().Name}.{testName}");
+            var dir = Path.Combine(E2ESettings.ArtifactsDirectory, name);
             Directory.CreateDirectory(dir);
             await page.ScreenshotAsync(new() { Path = Path.Combine(dir, "failure.png"), FullPage = true });
             await context.Tracing.StopAsync(new() { Path = Path.Combine(dir, "trace.zip") });
             throw;
+        }
+        finally
+        {
+            // The video is only complete once the context is closed.
+            await context.CloseAsync();
+            if (page.Video is { } video)
+            {
+                await video.SaveAsAsync(Path.Combine(E2ESettings.VideoDirectory!, $"{name}.webm"));
+                await video.DeleteAsync();
+            }
         }
     }
 
