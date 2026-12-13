@@ -12,6 +12,26 @@ updates:
     groups:
       nuget-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Packages whose major version follows .NET itself: the project targets .NET 10 (global.json, ADR-0001),
+      # so their next major needs .NET 11 and is planned together with it. Minor and patch updates still come.
+      # Not every Microsoft.Extensions.* package follows .NET (Microsoft.Extensions.AI, TimeProvider.Testing do not).
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.Hosting*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.Options*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.Logging*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql.EntityFrameworkCore.PostgreSQL"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "EFCore.NamingConventions"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "dotnet-ef" # dotnet-tools.json
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: "/"
@@ -35,6 +55,10 @@ updates:
     groups:
       docker-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # .NET SDK and runtime images stay on .NET 10 until the move to .NET 11 (see the NuGet rule above).
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
 
   # Images used directly in docker-compose.yml (PostgreSQL).
   - package-ecosystem: docker-compose
