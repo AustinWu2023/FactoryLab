@@ -11,6 +11,8 @@
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="coverlet.collector" />
     <PackageReference Include="NetArchTest.Rules" />
+    <!-- IL scanning for RawSqlTests (NetArchTest already depends on it). -->
+    <PackageReference Include="Mono.Cecil" />
   </ItemGroup>
 
   <ItemGroup>
@@ -26,6 +28,8 @@
     <ProjectReference Include="../../src/Shared/FactoryLab.SharedKernel/FactoryLab.SharedKernel.csproj" />
     <ProjectReference Include="../../src/Hosts/FactoryLab.Simulation.Worker/FactoryLab.Simulation.Worker.csproj" />
     <ProjectReference Include="../../src/Hosts/FactoryLab.Assistant/FactoryLab.Assistant.csproj" />
+    <ProjectReference Include="../../src/Hosts/FactoryLab.Api/FactoryLab.Api.csproj" />
+    <ProjectReference Include="../../src/Hosts/FactoryLab.Web/FactoryLab.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>
