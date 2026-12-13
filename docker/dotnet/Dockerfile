@@ -1,7 +1,7 @@
 # Shared multi-stage build for the three .NET hosts.
 #   --build-arg PROJECT=src/Hosts/FactoryLab.Api/FactoryLab.Api.csproj --build-arg ASSEMBLY=FactoryLab.Api --build-arg RUNTIME_IMAGE=aspnet
 ARG RUNTIME_IMAGE=aspnet
-FROM mcr.microsoft.com/dotnet/sdk:10.0.404 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0.101 AS build
 ARG PROJECT
 WORKDIR /src
 COPY global.json nuget.config Directory.Build.props Directory.Packages.props ./
