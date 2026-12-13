@@ -26,6 +26,12 @@ FactoryLab 使用單一 PostgreSQL 資料庫，**每個模組有自己的 schema
 | `\|\|` 與 `o{` 等線端符號 | 一對多、一對一等數量關係（Crow's foot 表示法） |
 | 顏色 | 藍：factory、紫：template、綠：device、黃：scenario、紅：simulation、淺藍：monitoring |
 
+## 核心資料表
+
+先看主要的資料怎麼串起來：工廠 → 產線 → 工作站 → 設備，設備依模板版本建立；模擬執行依劇本對多台設備發送資料，監控保存每台設備最近一次的狀態。這張圖只列 8 張核心資料表，不列欄位；Outbox／Inbox、`device_configs`、`templates`、`scenario_steps` 等其他資料表見下方的總覽。
+
+![核心資料表 ER 圖](images/database/er-core.png)
+
 ## 總覽
 
 只列出主鍵與關聯欄位，完整欄位見後面兩張圖。
@@ -101,7 +107,7 @@ Outbox／Inbox 與冪等的完整設計，見 [ADR-0004](adr/0004-reliable-messa
 
 資料表結構有變動（新增 migration）時：
 
-1. 修改 `docs/images/database/` 底下對應的 Mermaid 原始檔（`.mmd`）。
+1. 修改 `docs/images/database/` 底下對應的 Mermaid 原始檔（`.mmd`）。`er-core.mmd` 是 `er-overview.mmd` 的簡化版，核心資料表的關聯有變動時要一起修改。
 2. 重新輸出 PNG。原始檔是標準的 Mermaid `erDiagram` 語法，可以用任何 Mermaid 工具輸出，例如 [Mermaid Live Editor](https://mermaid.live) 或 mermaid-cli。
 3. 更新本文的表格，並把開頭的程式版本改成目前的 commit。
 
