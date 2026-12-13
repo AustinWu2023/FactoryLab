@@ -1,0 +1,90 @@
+%% FactoryLab 資料庫總覽：只列主鍵與關聯欄位。實線 = 資料庫 FK；虛線 = 跨模組邏輯關聯（無 FK，應用層驗證）。
+erDiagram
+    direction TB
+
+    factories["factory.factories"] {
+        uuid id PK
+        varchar code UK
+    }
+    production_lines["factory.production_lines"] {
+        uuid id PK
+        uuid factory_id FK
+    }
+    stations["factory.stations"] {
+        uuid id PK
+        uuid line_id FK
+    }
+    templates["template.templates"] {
+        uuid id PK
+        varchar code UK
+    }
+    template_versions["template.template_versions"] {
+        uuid id PK
+        uuid template_id FK
+    }
+    devices["device.devices"] {
+        uuid id PK
+        uuid factory_id "→ factories"
+        uuid line_id "→ production_lines"
+        uuid station_id "→ stations"
+        uuid template_version_id "→ template_versions"
+        varchar code "工廠內唯一"
+    }
+    device_configs["device.device_configs"] {
+        uuid device_id PK, FK
+    }
+    scenarios["scenario.scenarios"] {
+        uuid id PK
+        varchar name UK
+    }
+    scenario_steps["scenario.scenario_steps"] {
+        uuid id PK
+        uuid scenario_id FK
+        varchar device_code "→ devices.code"
+    }
+    simulation_runs["simulation.simulation_runs"] {
+        uuid id PK
+        uuid scenario_id "→ scenarios"
+        uuid_array device_ids "→ devices"
+    }
+    outbox_messages["simulation.outbox_messages"] {
+        uuid id PK
+        uuid run_id "→ simulation_runs"
+    }
+    inbox_messages["simulation.inbox_messages"] {
+        varchar message_id PK
+        varchar consumer PK
+    }
+    device_snapshots["monitoring.device_snapshots"] {
+        varchar device_key PK
+        varchar run_id "→ simulation_runs"
+        varchar device_code "→ devices.code"
+    }
+
+    factories ||--o{ production_lines : ""
+    production_lines ||--o{ stations : ""
+    templates ||--o{ template_versions : ""
+    devices ||--|| device_configs : "1 對 1"
+    scenarios ||--o{ scenario_steps : ""
+
+    stations ||..o{ devices : "station_id"
+    template_versions ||..o{ devices : "template_version_id"
+    devices ||..o{ scenario_steps : "device_code"
+    scenarios |o..o{ simulation_runs : "scenario_id"
+    devices }o..o{ simulation_runs : "device_ids"
+    simulation_runs ||..o{ outbox_messages : "run_id"
+    simulation_runs |o..o{ device_snapshots : "run_id"
+    devices ||..o| device_snapshots : "device_code"
+
+    classDef factory fill:#dbeafe,stroke:#2563eb
+    classDef template fill:#ede9fe,stroke:#7c3aed
+    classDef device fill:#dcfce7,stroke:#16a34a
+    classDef scenario fill:#fef3c7,stroke:#d97706
+    classDef simulation fill:#fee2e2,stroke:#dc2626
+    classDef monitoring fill:#e0f2fe,stroke:#0891b2
+    class factories,production_lines,stations factory
+    class templates,template_versions template
+    class devices,device_configs device
+    class scenarios,scenario_steps scenario
+    class simulation_runs,outbox_messages,inbox_messages simulation
+    class device_snapshots monitoring

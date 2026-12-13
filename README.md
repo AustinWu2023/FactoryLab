@@ -40,6 +40,7 @@ docker compose up -d --build
 |---|---|
 | 畫面截圖 | [Web 管理介面](src/Hosts/FactoryLab.Web/README.md) |
 | 系統架構、模擬流程與限制 | [docs/architecture.md](docs/architecture.md) |
+| 資料庫結構（ER 圖） | [docs/database.md](docs/database.md) |
 | REST API 與 MQTT 訊息格式 | [docs/api.md](docs/api.md) |
 | AI 設備問答助理 | [FactoryLab.Assistant](src/Hosts/FactoryLab.Assistant/README.md) |
 | 啟動、操作與故障處理 | [docs/operations.md](docs/operations.md) |
