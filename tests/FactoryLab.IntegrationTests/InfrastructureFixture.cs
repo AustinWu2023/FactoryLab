@@ -29,7 +29,7 @@ public sealed class InfrastructureFixture : IAsyncLifetime
         _rabbitImage = new ImageFromDockerfileBuilder()
             .WithDockerfileDirectory(Path.Combine(CommonDirectoryPath.GetSolutionDirectory().DirectoryPath, "docker", "rabbitmq"))
             .WithDockerfile("Dockerfile")
-            .WithName("factorylab-rabbitmq-test:4.3.8")
+            .WithName("factorylab-rabbitmq-test:4.4.1")
             .WithCleanUp(false)
             .Build();
         await _rabbitImage.CreateAsync();
