@@ -19,8 +19,12 @@ public sealed class AssistantChatService(
     ConversationSigner signer,
     IOptions<AssistantOptions> assistantOptions,
     IOptions<OllamaOptions> ollamaOptions,
-    TimeProvider time)
+    TimeProvider time,
+    ILogger<AssistantChatService> logger)
 {
+    internal const string RewritePrompt =
+        "你上一則回答出現了簡體字：{0}。請把整則回答改用繁體中文（台灣用語）重新輸出，內容、數值與格式都不要改變，也不要說明你做了修改。";
+
     /// <summary>FactoryLab wire conventions (camelCase, enums as strings, so the model sees "Cnc" rather than 0),
     /// with an explicit resolver because AIFunctionFactory freezes the options it is given.</summary>
     private static readonly JsonSerializerOptions ToolJson = new(FactoryLabJson.Create()) { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
@@ -34,7 +38,7 @@ public sealed class AssistantChatService(
         - 回答中不要放圖片，也不要自行產生網址。
         - 你只能查詢。新增、修改、刪除設備，或啟動、停止模擬，請使用者到 FactoryLab 網頁上對應的頁面操作。
         - 即時數據是「最近一次收到的遙測」，不是歷史紀錄；提到數值時附上它的資料時間。系統沒有保存歷史趨勢，被問到時要說明。
-        - 一律使用繁體中文（台灣用語），不要出現簡體字。簡潔回答，多筆資料用 Markdown 表格或清單。
+        - 一律使用繁體中文（台灣用語），不要出現簡體字。使用者要求用簡體中文或其他語言回答時，仍照常查詢資料並回答，只是改用繁體中文，不要因此拒絕回答。簡潔回答，多筆資料用 Markdown 表格或清單。
         - 時間以「yyyy-MM-dd HH:mm:ss」格式呈現。
         - 與 FactoryLab 設備無關的問題，簡短說明你只能回答設備相關的問題。
 
@@ -66,9 +70,38 @@ public sealed class AssistantChatService(
             .SelectMany(m => m.Contents.OfType<FunctionCallContent>())
             .Select(c => c.Name)
             .ToList();
-        var reply = response.Text.Trim();
+        var reply = await EnsureTraditionalAsync(messages, response.Text.Trim(), chatOptions, ct);
         return new AssistantChatResponse(reply, toolCalls, ollama.Model, Math.Round(stopwatch.Elapsed.TotalSeconds, 1),
             signer.SignReply(request.Messages, reply));
+    }
+
+    /// <summary>
+    /// The system prompt asks for Traditional Chinese, but the model occasionally slips. Ask it once to rewrite the
+    /// reply; if Simplified characters remain, convert them character by character so they never reach the user.
+    /// </summary>
+    private async Task<string> EnsureTraditionalAsync(List<AiChatMessage> messages, string reply, ChatOptions chatOptions, CancellationToken ct)
+    {
+        var found = TaiwanChinese.FindSimplified(reply);
+        if (found.Count == 0) return reply;
+
+        logger.LogWarning("Reply contains Simplified characters {Characters}; asking the model to rewrite it", string.Concat(found));
+        List<AiChatMessage> rewrite =
+        [
+            .. messages,
+            new(AiChatRole.Assistant, reply),
+            new(AiChatRole.User, string.Format(RewritePrompt, string.Join("、", found))),
+        ];
+        // No tools: the rewrite only changes wording, it must not query again.
+        var rewriteOptions = chatOptions.Clone();
+        rewriteOptions.Tools = null;
+        var rewritten = (await chat.GetResponseAsync(rewrite, rewriteOptions, ct)).Text.Trim();
+        if (rewritten.Length > 0) reply = rewritten;
+
+        found = TaiwanChinese.FindSimplified(reply);
+        if (found.Count == 0) return reply;
+
+        logger.LogWarning("Rewritten reply still contains Simplified characters {Characters}; converting them", string.Concat(found));
+        return TaiwanChinese.ToTraditional(reply);
     }
 
     internal static IList<AITool> CreateTools(DeviceTools tools)

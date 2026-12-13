@@ -21,7 +21,7 @@ public class DeviceToolsTests
         new(Guid.NewGuid(), station, FactoryId, Guid.NewGuid(), code, $"{code} name", type, enabled,
             1000, "factorylab/{factory}/{line}/{device}", 1, 10_000, 1, null, UtcNoon, UtcNoon);
 
-    private static DeviceTools CreateTools(List<DeviceSnapshotDto>? snapshots = null)
+    internal static DeviceTools CreateTools(List<DeviceSnapshotDto>? snapshots = null)
     {
         var routes = new Dictionary<string, object>
         {
@@ -110,6 +110,25 @@ public class DeviceToolsTests
         var none = await CreateTools().GetLiveStatus();
         Assert.Equal(0, none.Count);
         Assert.NotNull(none.Note);
+    }
+
+    [Fact]
+    public async Task GetLiveStatus_for_unknown_code_says_the_device_does_not_exist()
+    {
+        var result = await CreateTools([Snapshot("CNC-001", "Connected")]).GetLiveStatus("CNC-999");
+
+        Assert.Equal(0, result.Count);
+        Assert.Contains("找不到代碼為「CNC-999」的設備", result.Note);
+        Assert.Contains("CNC-001", result.Note);
+    }
+
+    [Fact]
+    public async Task GetLiveStatus_for_known_device_without_data_says_it_exists()
+    {
+        var result = await CreateTools([Snapshot("CNC-001", "Connected")]).GetLiveStatus("plc-001");
+
+        Assert.Equal(0, result.Count);
+        Assert.Contains("存在，但目前沒有符合條件的即時數據", result.Note);
     }
 
     [Fact]

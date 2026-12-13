@@ -23,3 +23,4 @@
 - 2026-12-13：runtime 映像 `dotnet/aspnet|runtime` 由 10.0.15 升到 10.0.16（PR #33），修正映像掃描（Trivy）發現的 .NET runtime 與 ASP.NET Core 高風險漏洞。SDK（10.0.404，只用於建置階段）與 NuGet 套件版本不變。
 - 2026-12-13：NuGet 小版本與修補版本更新（Dependabot PR #34）：ASP.NET Core、EF Core 與 Hosting／Logging／Options 相關套件由 10.0.15 升到 10.0.16，`Microsoft.Extensions.AI` 由 11.0.1 升到 11.1.0，測試相關套件升修補版本；`dotnet-ef` 工具同步升到 10.0.16。以單元、架構、整合測試、docker compose 煙霧測試與 Assistant 實際問答驗證。
 - 2026-12-13：新增 `Microsoft.Playwright` 1.66.0（Chromium headless shell v1259），用於 Blazor UI 的瀏覽器測試（`tests/FactoryLab.E2ETests`），只在測試專案使用。
+- 2026-12-13：Assistant 內嵌 OpenCC（Apache-2.0）的簡繁字表（`STCharacters.txt`、`TWVariants.txt` 整理成 `Resources/simplified-to-taiwan.txt`），用來擋掉回答中的簡體字。只使用資料檔，不新增 NuGet 套件；授權聲明見 `THIRD-PARTY-NOTICES.md`。

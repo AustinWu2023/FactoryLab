@@ -13,6 +13,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Resources/simplified-to-taiwan.txt" LogicalName="FactoryLab.Assistant.simplified-to-taiwan.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="FactoryLab.UnitTests" />
   </ItemGroup>
 

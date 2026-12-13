@@ -88,6 +88,17 @@ public sealed class DeviceTools(FactoryLabReadClient api, TimeProvider time)
             .OrderBy(s => s.DeviceCode, StringComparer.OrdinalIgnoreCase)
             .Select(ToLive)
             .ToList();
+        if (items.Count == 0 && !string.IsNullOrWhiteSpace(deviceCode))
+        {
+            // Say whether the device exists, so the model does not have to guess between "unknown" and "no data yet".
+            var (devices, _) = await LoadDevicesAsync(ct);
+            var exists = devices.Any(d => string.Equals(d.Code, deviceCode.Trim(), StringComparison.OrdinalIgnoreCase));
+            var message = exists
+                ? $"設備「{deviceCode}」存在，但目前沒有符合條件的即時數據：可能還沒有執行過包含它的模擬，或狀態不符合篩選條件。"
+                : $"找不到代碼為「{deviceCode}」的設備。現有設備代碼：{string.Join("、", devices.Select(d => d.Code))}";
+            return new LiveStatusList(0, message, items);
+        }
+
         var note = snapshots.Count == 0
             ? "目前沒有任何即時數據：可能還沒有執行過模擬，或模擬尚未送出遙測。"
             : items.Count == 0 ? "有即時數據，但沒有符合篩選條件的設備。" : null;
