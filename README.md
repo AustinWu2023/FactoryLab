@@ -44,6 +44,7 @@ docker compose up -d --build
 | AI 設備問答助理 | [FactoryLab.Assistant](src/Hosts/FactoryLab.Assistant/README.md) |
 | 啟動、操作與故障處理 | [docs/operations.md](docs/operations.md) |
 | 本機開發、測試與 CI | [docs/development.md](docs/development.md) |
+| 測試紀錄（含操作錄影） | [docs/testing.md](docs/testing.md) |
 | 範例劇本與外部訂閱者 | [samples/README.md](samples/README.md) |
 | 設計決策（ADR） | [docs/adr](docs/adr/README.md) |
 | 開發進度 | [docs/checklist.md](docs/checklist.md) |

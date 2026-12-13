@@ -28,6 +28,8 @@ dotnet test tests/FactoryLab.IntegrationTests   # 需要 Docker（Testcontainers
 scripts/smoke-test.sh                           # 對已啟動的 docker compose stack 做煙霧測試（需 curl、jq）
 ```
 
+需要實際用瀏覽器操作的驗證，結果與操作錄影記錄在[測試紀錄](testing.md)。
+
 煙霧測試會檢查 API ready、Web、Worker heartbeat、demo 設備，並啟動一個 10 秒的模擬，確認它 `Completed`、有發送訊息且資料經 MQTT 進到監控。可傳入其他位址：`scripts/smoke-test.sh http://127.0.0.1:5080 http://127.0.0.1:5081`。
 
 ## CI 與分支流程
