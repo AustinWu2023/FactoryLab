@@ -73,3 +73,6 @@ updates:
       # a different volume mount: plan it by hand, see the revert of PR #30. Minor updates still come.
       - dependency-name: postgres
         update-types: ["version-update:semver-major"]
+      # factorylab/* images are built locally by compose and are not on Docker Hub: looking them up fails the
+      # whole run (private_source_authentication_failure). Their base images are tracked by the docker entries above.
+      - dependency-name: "factorylab/*"
