@@ -17,7 +17,9 @@ flowchart LR
 
 - **獨立的 host**：不引用任何模組、資料庫或 RabbitMQ，只透過公開 API 讀取資料（由架構測試保證）。沒啟動時，其他功能照常運作。
 - **唯讀**：模型只能呼叫 `list_factories`、`list_devices`、`get_device`、`get_live_status`、`list_simulation_runs` 這幾個工具；新增、修改或啟動模擬會請使用者到對應頁面操作。
-- **無狀態**：對話紀錄存在 Web 頁面，每次提問都送出完整對話（最多保留最近 20 則）。
+- **無狀態**：對話紀錄存在 Web 頁面，每次提問都送出完整對話（只把最近 20 則送給模型）。
+- **防偽造對話**：每則助理回覆都附有 HMAC 簽章，下次提問時要一起送回。簽章串連整段對話，所以偽造、修改、刪除或調換任何一則訊息都會被拒絕（HTTP 400）。
+- **防 Prompt Injection**：工具回傳的資料（例如設備名稱）可能夾帶指令。System prompt 要求模型把它們一律當成資料；Web 顯示回答時也會把圖片換成說明文字，避免被注入的圖片網址把資料自動送出去。
 - **限制**：即時數值只有每台設備「最近一筆」遙測，系統不保存歷史，所以無法回答趨勢類問題。
 
 ## 啟動
@@ -40,4 +42,5 @@ docker compose --profile assistant up -d --build
 | `Ollama__Model` | `qwen3.6:35b-a3b` | 模型名稱 |
 | `Ollama__Think` | `false` | 開啟推理模式：較慢，但多步驟問題比較準 |
 | `Assistant__ApiBaseUrl` | `http://localhost:5080` | FactoryLab API 位址 |
+| `Assistant__SigningKey`（Docker：`ASSISTANT_SIGNING_KEY`） | 空白 | 簽署助理回覆的金鑰，至少 32 字元。空白時每次啟動隨機產生，Assistant 重啟後舊對話會失效，需清除對話 |
 | Web 的 `Assistant__BaseUrl` | `http://localhost:5082` | Web 連到 Assistant 的位址 |

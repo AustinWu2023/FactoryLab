@@ -135,6 +135,7 @@ services:
       Ollama__Endpoint: ${OLLAMA_ENDPOINT:-http://host.docker.internal:11434}
       Ollama__Model: ${OLLAMA_MODEL:-qwen3.6:35b-a3b}
       Ollama__Think: ${OLLAMA_THINK:-false}
+      Assistant__SigningKey: ${ASSISTANT_SIGNING_KEY:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:

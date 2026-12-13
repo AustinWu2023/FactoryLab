@@ -100,7 +100,7 @@
         _busy = true;
         try
         {
-            var history = _messages.Select(m => new AssistantChatMessage(m.Role, m.Content)).ToList();
+            var history = _messages.Select(m => new AssistantChatMessage(m.Role, m.Content, m.Meta?.Signature)).ToList();
             var response = await AssistantApi.ChatAsync(history, _cts.Token);
             _messages.Add(new Entry(AssistantRoles.Assistant, response.Reply, response));
         }
