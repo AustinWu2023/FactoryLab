@@ -28,9 +28,12 @@ dotnet test tests/FactoryLab.IntegrationTests   # 需要 Docker（Testcontainers
 scripts/smoke-test.sh                           # 對已啟動的 docker compose stack 做煙霧測試（需 curl、jq）
 FACTORYLAB_E2E_WEB_URL=http://127.0.0.1:5081 \
   dotnet test tests/FactoryLab.E2ETests         # 瀏覽器測試（Playwright），對已啟動的 stack 執行
+python3 scripts/assistant-eval.py               # AI 助理失敗情境實測（需 --profile assistant 與 Ollama）
 ```
 
 需要實際用瀏覽器操作的驗證，結果與操作錄影記錄在[測試紀錄](testing.md)。
+
+AI 助理實測會對執行中的 Assistant 問一組失敗情境（查無資料、未知設備、要求控制設備、無關問題等），每題重複數次（預設 3 次，`--rounds` 調整），並比對提問前後的 API 資料確認沒有被修改。模型的回答不固定，所以不放進 CI；結果記錄在[測試紀錄](testing.md#2026-12-13ai-助理失敗情境實測)。
 
 煙霧測試會檢查 API ready、Web、Worker heartbeat、demo 設備，並啟動一個 10 秒的模擬，確認它 `Completed`、有發送訊息且資料經 MQTT 進到監控。可傳入其他位址：`scripts/smoke-test.sh http://127.0.0.1:5080 http://127.0.0.1:5081`。
 
