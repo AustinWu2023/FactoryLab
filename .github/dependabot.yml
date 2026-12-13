@@ -68,3 +68,8 @@ updates:
       interval: weekly
       day: monday
       timezone: Asia/Taipei
+    ignore:
+      # A PostgreSQL major version needs a data migration (pg_upgrade or dump/restore) and, from 18,
+      # a different volume mount: plan it by hand, see the revert of PR #30. Minor updates still come.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]

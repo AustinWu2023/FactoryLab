@@ -9,7 +9,7 @@ COPY src/ src/
 RUN dotnet restore "$PROJECT"
 RUN dotnet publish "$PROJECT" -c Release --no-restore -o /app
 
-FROM mcr.microsoft.com/dotnet/${RUNTIME_IMAGE}:10.0.15 AS final
+FROM mcr.microsoft.com/dotnet/${RUNTIME_IMAGE}:10.0.16 AS final
 ARG ASSEMBLY
 ENV ASSEMBLY=${ASSEMBLY}
 WORKDIR /app
