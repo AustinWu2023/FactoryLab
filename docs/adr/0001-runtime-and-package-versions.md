@@ -8,7 +8,7 @@
 ## 決策
 - `global.json` 鎖定 SDK `10.0.404`（`rollForward: latestFeature`），所有專案 `net10.0`。
 - 使用 Central Package Management（`Directory.Packages.props`），版本皆經 `dotnet restore/build/test` 實測：
-  FastEndpoints 9.0.0、EF Core 10.0.15、Npgsql EF 10.0.4、EFCore.NamingConventions 10.0.1、MQTTnet 5.2.0.1603、
+  FastEndpoints 9.0.0、EF Core 10.0.16、Npgsql EF 10.0.4、EFCore.NamingConventions 10.0.1、MQTTnet 5.2.0.1603、
   RabbitMQ.Client 7.3.0、Testcontainers 4.17.0、xUnit 2.9.3、NetArchTest 1.3.2。
 - 專案內 `nuget.config` 只保留 nuget.org（`<clear/>`），避免私有來源影響可重現建置與 CI。
 - Docker 映像固定版本：`rabbitmq:4.4.1-management`、`postgres:17.12-alpine`、`dotnet/sdk:10.0.404`、`dotnet/aspnet|runtime:10.0.16`。
@@ -21,3 +21,4 @@
 ## 更新紀錄
 - 2026-12-13：RabbitMQ 由 4.3.8 升到 4.4.1（Dependabot PR #31），以 docker compose 煙霧測試與整合測試驗證 MQTT 流程。
 - 2026-12-13：runtime 映像 `dotnet/aspnet|runtime` 由 10.0.15 升到 10.0.16（PR #33），修正映像掃描（Trivy）發現的 .NET runtime 與 ASP.NET Core 高風險漏洞。SDK（10.0.404，只用於建置階段）與 NuGet 套件版本不變。
+- 2026-12-13：NuGet 小版本與修補版本更新（Dependabot PR #34）：ASP.NET Core、EF Core 與 Hosting／Logging／Options 相關套件由 10.0.15 升到 10.0.16，`Microsoft.Extensions.AI` 由 11.0.1 升到 11.1.0，測試相關套件升修補版本；`dotnet-ef` 工具同步升到 10.0.16。以單元、架構、整合測試、docker compose 煙霧測試與 Assistant 實際問答驗證。
