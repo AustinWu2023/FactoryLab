@@ -19,7 +19,7 @@ public sealed class BrowserFixture : IAsyncLifetime
     {
         if (E2ESettings.WebUrl is null) return; // every test is skipped
         _playwright = await Playwright.CreateAsync();
-        Browser = await _playwright.Chromium.LaunchAsync(new() { Headless = !E2ESettings.Headed });
+        Browser = await _playwright.Chromium.LaunchAsync(new() { Headless = !E2ESettings.Headed, SlowMo = E2ESettings.SlowMo });
     }
 
     public async Task DisposeAsync()
