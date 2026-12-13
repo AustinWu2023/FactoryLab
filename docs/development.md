@@ -26,11 +26,45 @@ dotnet test tests/FactoryLab.UnitTests          # 快速
 dotnet test tests/FactoryLab.ArchitectureTests  # 快速
 dotnet test tests/FactoryLab.IntegrationTests   # 需要 Docker（Testcontainers）
 scripts/smoke-test.sh                           # 對已啟動的 docker compose stack 做煙霧測試（需 curl、jq）
+FACTORYLAB_E2E_WEB_URL=http://127.0.0.1:5081 \
+  dotnet test tests/FactoryLab.E2ETests         # 瀏覽器測試（Playwright），對已啟動的 stack 執行
 ```
 
 需要實際用瀏覽器操作的驗證，結果與操作錄影記錄在[測試紀錄](testing.md)。
 
 煙霧測試會檢查 API ready、Web、Worker heartbeat、demo 設備，並啟動一個 10 秒的模擬，確認它 `Completed`、有發送訊息且資料經 MQTT 進到監控。可傳入其他位址：`scripts/smoke-test.sh http://127.0.0.1:5080 http://127.0.0.1:5081`。
+
+### 瀏覽器測試（Playwright）
+
+`tests/FactoryLab.E2ETests` 用 [Playwright for .NET](https://playwright.dev/dotnet/) 控制 Chromium，像使用者一樣操作 Blazor 頁面。測試不會自己啟動服務，而是對已經啟動的 stack（docker compose）執行；沒有設定 `FACTORYLAB_E2E_WEB_URL` 時，所有測試都會標示為略過，所以單純執行 `dotnet test` 不受影響。
+
+第一次執行前，要先建置專案並安裝 Chromium：
+
+```bash
+docker compose up -d --build --wait
+dotnet build tests/FactoryLab.E2ETests
+pwsh tests/FactoryLab.E2ETests/bin/Debug/net10.0/playwright.ps1 install chromium
+FACTORYLAB_E2E_WEB_URL=http://127.0.0.1:5081 dotnet test tests/FactoryLab.E2ETests
+```
+
+| 環境變數 | 用途 | 預設值 |
+|---|---|---|
+| `FACTORYLAB_E2E_WEB_URL` | Web 的網址；沒有設定時略過全部測試 | （無） |
+| `FACTORYLAB_E2E_API_URL` | API 的網址，只用來準備與清除測試資料 | `http://127.0.0.1:5080` |
+| `FACTORYLAB_E2E_HEADED` | 設為 `1` 會顯示瀏覽器視窗，方便觀察 | 不顯示 |
+| `FACTORYLAB_E2E_ARTIFACTS` | 測試失敗時，截圖與 Playwright trace 的存放位置 | 測試輸出目錄下的 `e2e-artifacts` |
+
+| 測試 | 驗證內容 |
+|---|---|
+| `NavigationTests` | 側邊欄每個連結都能開啟對應頁面（標題、網址、分頁標題、目前選取的項目）；總覽顯示 Worker 上線；不存在的網址顯示「找不到頁面」 |
+| `FactoryTests` | 建立工廠 → 產線 → 工作站，再由下往上以兩段式確認刪除；`code` 欄位不合法時顯示驗證錯誤 |
+| `DeviceTests` | 新增設備（依類型篩選模板）、搜尋、編輯、刪除 |
+| `SimulationRunTests` | 在瀏覽器啟動 6 秒的模擬：SignalR 顯示已連線、設備的即時資料出現、執行結束後頁面自動變成「已完成」，並出現在執行紀錄中 |
+
+- 每個測試結束後，也會檢查 Blazor 沒有出現未處理錯誤的提示列，頁面也沒有 JavaScript 錯誤。
+- 測試建立的工廠與設備，`code` 都以 `E2E-` 開頭，測試結束時（即使失敗）會透過 API 清除。
+- 測試共用同一套 stack，而模擬同時只能有一個執行，所以測試依序執行，不平行。
+- 測試失敗時會留下截圖與 trace，可用 `pwsh tests/FactoryLab.E2ETests/bin/Debug/net10.0/playwright.ps1 show-trace <trace.zip>` 逐步查看當時的畫面與操作。
 
 ## CI 與分支流程
 
@@ -41,7 +75,7 @@ flowchart LR
     pr(["PR / push main"]) --> fast["build-and-fast-tests<br/>Unit + Architecture"]
     fast --> integ["integration-tests<br/>Testcontainers"]
     fast --> img["docker-images<br/>compose build"]
-    fast --> smoke["smoke-test<br/>compose up + smoke-test.sh<br/>（僅 → staging / main）"]
+    fast --> smoke["smoke-test<br/>compose up + smoke-test.sh<br/>+ Playwright 瀏覽器測試<br/>（僅 → staging / main）"]
     pr --> flow["promotion-flow<br/>dev → staging → main"]
 ```
 
