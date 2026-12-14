@@ -21,7 +21,7 @@ FactoryLab 用虛擬的 CNC、PLC 與感測器設備透過 MQTT 發送遙測資�
 
 ![AI 設備問答、多輪對話](docs/images/demo/03-assistant-multi-turn.gif)
 
-**[看完整的 4 分鐘 Demo（5 段 GIF 與說明）](docs/demo.md)**：設備模擬與 Dashboard、AI 多輪問答，以及未知設備、要求控制設備、惡意指令的處理。在本機實際操作錄製，AI 回答都是當下產生的，沒有剪接或加速。
+**[看完整的 Demo（5 段 GIF 與說明）](docs/demo.md)**：設備模擬與 Dashboard、AI 多輪問答，以及未知設備、要求控制設備、惡意指令的處理。在本機實際操作錄製，AI 回答都是當下產生的，沒有剪接或加速。
 
 ## 快速開始
 
@@ -71,7 +71,6 @@ docker compose --profile assistant up -d --build
 
 | 想了解 | 文件 |
 |---|---|
-| 4 分鐘 Demo（GIF 與說明） | [docs/demo.md](docs/demo.md) |
 | 畫面截圖 | [Web 管理介面](src/Hosts/FactoryLab.Web/README.md) |
 | 系統架構、模擬流程與限制 | [docs/architecture.md](docs/architecture.md) |
 | 資料庫結構（ER 圖） | [docs/database.md](docs/database.md) |
@@ -84,6 +83,7 @@ docker compose --profile assistant up -d --build
 | 設計決策（ADR） | [docs/adr](docs/adr/README.md) |
 | 開發進度 | [docs/checklist.md](docs/checklist.md) |
 | 回報安全性問題 | [SECURITY.md](SECURITY.md) |
+| Demo（GIF 與說明） | [docs/demo.md](docs/demo.md) |
 
 ## 授權
 
