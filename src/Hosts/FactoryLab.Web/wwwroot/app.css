@@ -1,10 +1,10 @@
 /* ==========================================================================
    FactoryLab design system
-   Tokens → base → layout → components → page helpers. Light/dark follow the OS.
+   Tokens → base → layout → components → page helpers. Light by default; the sidebar toggle switches to dark (stored in localStorage).
    ========================================================================== */
 
 :root {
-    color-scheme: light dark;
+    color-scheme: light;
 
     --bg: #f4f6f9;
     --panel: #ffffff;
@@ -47,34 +47,34 @@
     background: var(--bg);
 }
 
-@media (prefers-color-scheme: dark) {
-    :root {
-        --bg: #0b1120;
-        --panel: #111a2e;
-        --panel-2: #0f172a;
-        --text: #e2e8f0;
-        --text-2: #cbd5e1;
-        --muted: #94a3b8;
-        --border: #1e293b;
-        --border-strong: #334155;
-        --ring: rgba(96, 165, 250, .45);
+:root[data-theme="dark"] {
+    color-scheme: dark;
 
-        --accent: #3b82f6;
-        --accent-hover: #60a5fa;
-        --accent-soft: rgba(59, 130, 246, .14);
-        --accent-text: #93c5fd;
+    --bg: #0b1120;
+    --panel: #111a2e;
+    --panel-2: #0f172a;
+    --text: #e2e8f0;
+    --text-2: #cbd5e1;
+    --muted: #94a3b8;
+    --border: #1e293b;
+    --border-strong: #334155;
+    --ring: rgba(96, 165, 250, .45);
 
-        --ok: #4ade80;    --ok-soft: rgba(34, 197, 94, .16);
-        --warn: #fbbf24;  --warn-soft: rgba(245, 158, 11, .16);
-        --bad: #f87171;   --bad-soft: rgba(239, 68, 68, .16);
-        --info: #93c5fd;  --info-soft: rgba(59, 130, 246, .16);
-        --neutral: #cbd5e1; --neutral-soft: rgba(148, 163, 184, .16);
+    --accent: #3b82f6;
+    --accent-hover: #60a5fa;
+    --accent-soft: rgba(59, 130, 246, .14);
+    --accent-text: #93c5fd;
 
-        --sidebar-bg: #070c17;
-        --sidebar-hover: #111a2e;
-        --shadow: 0 1px 3px rgba(0, 0, 0, .4);
-        --shadow-lg: 0 12px 32px rgba(0, 0, 0, .5);
-    }
+    --ok: #4ade80;    --ok-soft: rgba(34, 197, 94, .16);
+    --warn: #fbbf24;  --warn-soft: rgba(245, 158, 11, .16);
+    --bad: #f87171;   --bad-soft: rgba(239, 68, 68, .16);
+    --info: #93c5fd;  --info-soft: rgba(59, 130, 246, .16);
+    --neutral: #cbd5e1; --neutral-soft: rgba(148, 163, 184, .16);
+
+    --sidebar-bg: #070c17;
+    --sidebar-hover: #111a2e;
+    --shadow: 0 1px 3px rgba(0, 0, 0, .4);
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, .5);
 }
 
 /* ---------- Base ---------- */
@@ -120,7 +120,17 @@ pre code { background: none; border: 0; padding: 0; }
 .sidebar a.nav-item:hover { background: var(--sidebar-hover); color: #fff; }
 .sidebar a.nav-item.active { background: rgba(59, 130, 246, .18); color: #fff; box-shadow: inset 3px 0 0 #3b82f6; }
 .sidebar a.nav-item.active .icon { color: #60a5fa; }
-.sidebar-foot { margin-top: auto; padding: 1rem .6rem 0; font-size: .7rem; color: var(--sidebar-muted); display: flex; gap: .4rem; align-items: flex-start; }
+/* Scoped under .sidebar so it outranks the global button styles defined later. */
+.sidebar button.theme-toggle {
+    margin-top: auto; display: flex; align-items: center; justify-content: flex-start; gap: .55rem; width: 100%;
+    background: none; border: 0; font-weight: 400; cursor: pointer; font: inherit; font-size: .85rem; text-align: left;
+    color: var(--sidebar-text); padding: .5rem .6rem; border-radius: 8px;
+}
+.sidebar button.theme-toggle:hover:not(:disabled) { background: var(--sidebar-hover); color: #fff; }
+.theme-toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.theme-toggle .when-light, :root[data-theme="dark"] .theme-toggle .when-dark { display: contents; }
+.theme-toggle .when-dark, :root[data-theme="dark"] .theme-toggle .when-light { display: none; }
+.sidebar-foot { margin-top: .5rem; padding: 1rem .6rem 0; font-size: .7rem; color: var(--sidebar-muted); display: flex; gap: .4rem; align-items: flex-start; }
 
 .content { padding: 1.75rem 2.25rem 3rem; width: 100%; max-width: 1440px; }
 
@@ -131,6 +141,7 @@ pre code { background: none; border: 0; padding: 0; }
     .brand-name { display: none; }
     .brand { padding: 0 .5rem 0 0; }
     .brand-tagline, .nav-group, .sidebar-foot { display: none; }
+    .sidebar button.theme-toggle { margin: 0 0 0 auto; width: auto; flex-shrink: 0; white-space: nowrap; padding: .4rem .55rem; font-size: .82rem; }
     .sidebar a.nav-item { padding: .4rem .55rem; font-size: .82rem; }
     .sidebar a.nav-item.active { box-shadow: none; }
     .content { padding: 1.25rem 1rem 2rem; }
