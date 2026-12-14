@@ -1,0 +1,136 @@
+name: security
+
+# Security scanning (see docs/development.md#資安掃描).
+# - CodeQL and Dependency Review block: they report problems in our own code and dependencies.
+# - Trivy image scans only report (Security tab): most findings sit in third-party base images
+#   (Ubuntu, Alpine, PostgreSQL, RabbitMQ) and are fixed by their maintainers, not by us.
+# - NuGet packages with known vulnerabilities already fail `dotnet restore` (NuGetAudit, Directory.Build.props).
+# The weekly run catches advisories published after the code was merged.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 1 * * 1" # Monday 01:23 UTC (09:23 Taipei), on the default branch
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: csharp
+            build-mode: manual
+          - language: actions # the workflow files themselves (injection, excessive permissions)
+            build-mode: none
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        if: matrix.language == 'csharp'
+        with:
+          global-json-file: global.json
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          queries: security-extended
+      - name: Build
+        if: matrix.build-mode == 'manual'
+        run: dotnet build -c Release
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Fails when the PR adds or upgrades to a dependency with a known vulnerability of any severity,
+      # the same bar as NuGetAudit.
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: low
+
+  image-scan:
+    name: Image scan (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [api, worker, web, assistant, rabbitmq, postgres]
+    env:
+      SERVICE: ${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build or pull the image
+        run: |
+          cp .env.example .env
+          if [ "$SERVICE" = postgres ]; then
+            docker compose pull postgres
+          else
+            docker compose --profile assistant build "$SERVICE"
+          fi
+          image=$(docker compose --profile assistant config --format json | jq -r --arg s "$SERVICE" '.services[$s].image')
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+      # Third-party action: pinned to the commit of v0.36.0, because its tags were hijacked in March 2026.
+      - name: Scan (SARIF for the Security tab)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.70.0
+          scan-type: image
+          image-ref: ${{ env.IMAGE }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          limit-severities-for-sarif: true
+          format: sarif
+          output: trivy.sarif
+          exit-code: "0" # report only, see the note at the top
+      - name: Scan (table for the job summary)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.70.0
+          skip-setup-trivy: true
+          scan-type: image
+          image-ref: ${{ env.IMAGE }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: table
+          output: trivy.txt
+          exit-code: "0"
+      - name: Job summary
+        run: |
+          {
+            echo "### $IMAGE"
+            echo "Fixable HIGH / CRITICAL vulnerabilities (report only):"
+            echo '```'
+            cat trivy.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy.sarif
+          category: image-${{ matrix.service }}

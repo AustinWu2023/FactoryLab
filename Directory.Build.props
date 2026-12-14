@@ -9,4 +9,12 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
+  <!-- NuGet vulnerability audit on every restore: direct and transitive packages, any severity.
+       With TreatWarningsAsErrors the NU1901-NU1904 warnings fail restore, locally and in CI.
+       Spelled out so a change of SDK defaults cannot turn it off. -->
+  <PropertyGroup>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+  </PropertyGroup>
 </Project>

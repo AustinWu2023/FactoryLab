@@ -102,20 +102,51 @@ jobs:
 
   # Runs the real images with docker compose and exercises them end to end (scripts/smoke-test.sh).
   # Required for PRs into staging and main, and runs on pushes to main; skipped for PRs into dev to keep them fast.
+  # The same stack then serves the browser (Playwright) tests of the Blazor UI.
   smoke-test:
     name: Smoke test (docker compose)
     runs-on: ubuntu-latest
     needs: build-and-fast-tests
     if: github.event_name == 'push' || github.base_ref == 'staging' || github.base_ref == 'main'
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
       - name: Start stack
         run: |
           cp .env.example .env
           docker compose up -d --build --wait --wait-timeout 300
       - name: Smoke test
         run: scripts/smoke-test.sh http://127.0.0.1:5080 http://127.0.0.1:5081
+      - name: Build browser tests
+        run: dotnet build tests/FactoryLab.E2ETests -c Release
+      - name: Install Chromium for Playwright
+        run: pwsh tests/FactoryLab.E2ETests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
+      - name: Browser tests (Playwright)
+        env:
+          FACTORYLAB_E2E_WEB_URL: http://127.0.0.1:5081
+          FACTORYLAB_E2E_API_URL: http://127.0.0.1:5080
+          FACTORYLAB_E2E_ARTIFACTS: ${{ github.workspace }}/e2e-artifacts
+        run: dotnet test tests/FactoryLab.E2ETests --no-build -c Release --logger trx --results-directory TestResults
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-traces
+          path: e2e-artifacts
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: e2e-test-results
+          path: TestResults
+          if-no-files-found: ignore
       - name: Collect logs
         if: failure()
         run: |
