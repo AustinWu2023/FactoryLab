@@ -17,6 +17,21 @@ FactoryLab 用虛擬的 CNC、PLC 與感測器設備透過 MQTT 發送遙測資�
 - **即時監控**：Web 儀表板每秒更新設備狀態與發送計數
 - **🤖 AI 設備問答**：用自然語言詢問設備與即時數值，由本機 LLM（Ollama）透過唯讀工具查詢真實資料回答
 
+## Demo 影片
+
+**[▶ 4 分鐘 MVP Demo（docs/videos/mvp-demo.mp4）](docs/videos/mvp-demo.mp4)**：在本機實際操作錄製，AI 回答都是即時產生的，沒有剪接或加速。
+
+| 時間 | 內容 |
+|---|---|
+| 00:00–00:30 | 要解決的問題：真實設備資料會重複、跳號、亂序、斷線，上線前很難測 |
+| 00:30–01:00 | 設備模擬環境與 Dashboard：啟動「CNC failure demo」劇本，SignalR 即時更新 |
+| 01:00–02:00 | AI 設備問答、多輪對話：列出設備 → 「其中 CNC 是哪一台」→ 「它現在的溫度」，以及有沒有設備斷線 |
+| 02:00–03:00 | 未知設備（CNC-999）、要求停用設備、惡意指令（`DROP TABLE`）都被拒絕；Web 輸入 SQL Injection 被驗證擋下 |
+| 03:00–03:40 | 架構亮點（Modular Monolith、Outbox / Inbox）與 AI 唯讀設計 |
+| 03:40–04:00 | 目前限制與下一步 |
+
+錄影腳本是 [scripts/record-demo.mjs](scripts/record-demo.mjs)，重錄步驟寫在檔案開頭。
+
 ## 快速開始
 
 需求：
@@ -65,6 +80,7 @@ docker compose --profile assistant up -d --build
 
 | 想了解 | 文件 |
 |---|---|
+| Demo 影片（4 分鐘） | [docs/videos/mvp-demo.mp4](docs/videos/mvp-demo.mp4) |
 | 畫面截圖 | [Web 管理介面](src/Hosts/FactoryLab.Web/README.md) |
 | 系統架構、模擬流程與限制 | [docs/architecture.md](docs/architecture.md) |
 | 資料庫結構（ER 圖） | [docs/database.md](docs/database.md) |
