@@ -1,0 +1,76 @@
+%% 設定資料：工廠階層、設備模板、設備。實線 = 資料庫 FK；虛線 = 跨模組邏輯關聯（無 FK，應用層驗證）。
+erDiagram
+    direction TB
+
+    factories["factory.factories"] {
+        uuid id PK
+        varchar(64) code UK "工廠代號"
+        varchar(200) name
+        timestamptz created_at
+    }
+    production_lines["factory.production_lines"] {
+        uuid id PK
+        uuid factory_id FK "與 code 組成唯一"
+        varchar(64) code
+        varchar(200) name
+        timestamptz created_at
+    }
+    stations["factory.stations"] {
+        uuid id PK
+        uuid line_id FK "與 code 組成唯一"
+        varchar(64) code
+        varchar(200) name
+        timestamptz created_at
+    }
+    templates["template.templates"] {
+        uuid id PK
+        varchar(64) code UK
+        varchar(200) name
+        varchar(32) device_type "Cnc / Plc / Sensor"
+        varchar(2000) description "可為空"
+        boolean built_in "內建模板"
+        timestamptz created_at
+    }
+    template_versions["template.template_versions"] {
+        uuid id PK
+        uuid template_id FK "與 version 組成唯一"
+        int version
+        jsonb fields_json "欄位定義與數值產生方式"
+        timestamptz created_at
+    }
+    devices["device.devices"] {
+        uuid id PK
+        uuid station_id "→ stations"
+        uuid line_id "→ production_lines"
+        uuid factory_id "→ factories，與 code 組成唯一"
+        uuid template_version_id "→ template_versions"
+        varchar(64) code "設備代號，例如 CNC-001"
+        varchar(200) name
+        varchar(32) type "Cnc / Plc / Sensor"
+        boolean enabled
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    device_configs["device.device_configs"] {
+        uuid device_id PK, FK "刪除設備時一併刪除"
+        int publish_interval_ms "發送間隔"
+        varchar(256) topic_template "MQTT topic 樣板"
+        int qos "0 或 1"
+        int cycle_time_ms "生產週期"
+        int parts_per_cycle
+        int target_part_count "可為空"
+    }
+
+    factories ||--o{ production_lines : "RESTRICT"
+    production_lines ||--o{ stations : "RESTRICT"
+    templates ||--o{ template_versions : "CASCADE"
+    devices ||--|| device_configs : "CASCADE"
+    stations ||..o{ devices : "station_id"
+    template_versions ||..o{ devices : "template_version_id"
+
+    classDef factory fill:#dbeafe,stroke:#2563eb
+    classDef template fill:#ede9fe,stroke:#7c3aed
+    classDef device fill:#dcfce7,stroke:#16a34a
+    class factories,production_lines,stations factory
+    class templates,template_versions template
+    class devices,device_configs device

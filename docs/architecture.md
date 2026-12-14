@@ -9,7 +9,7 @@
 | 執行環境 | .NET 10（C#）、ASP.NET Core |
 | API | FastEndpoints 9（REST + Swagger）、FluentValidation、SignalR |
 | 前端 | Blazor Server（Interactive Server） |
-| 資料庫 | PostgreSQL 17、EF Core 10（Npgsql，每個模組一個 schema） |
+| 資料庫 | PostgreSQL 17、EF Core 10（Npgsql，每個模組一個 schema，見[資料庫結構](database.md)） |
 | 訊息 | RabbitMQ 4（AMQP + MQTT plugin）、RabbitMQ.Client 7、MQTTnet 5、Outbox / Inbox 模式 |
 | AI 助理（選用） | Ollama（本機 LLM）、Microsoft.Extensions.AI、OllamaSharp、Markdig |
 | 測試 | xUnit、Testcontainers（PostgreSQL / RabbitMQ）、NetArchTest（架構規則） |

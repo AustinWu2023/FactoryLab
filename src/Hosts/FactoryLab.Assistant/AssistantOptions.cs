@@ -14,6 +14,12 @@ public sealed class AssistantOptions
 
     /// <summary>Upper bound of model ↔ tool round trips for one question.</summary>
     public int MaxToolIterations { get; set; } = 6;
+
+    /// <summary>
+    /// HMAC key (at least 32 bytes) that signs assistant replies. Empty: a random key per process,
+    /// so conversations end when the host restarts. Set it when several instances serve the same users.
+    /// </summary>
+    public string? SigningKey { get; set; }
 }
 
 public sealed class OllamaOptions

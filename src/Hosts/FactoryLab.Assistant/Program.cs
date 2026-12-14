@@ -24,6 +24,7 @@ builder.Services.AddHttpClient<FactoryLabReadClient>((sp, c) =>
 });
 builder.Services.AddScoped<DeviceTools>();
 builder.Services.AddScoped<AssistantChatService>();
+builder.Services.AddSingleton<ConversationSigner>();
 
 builder.Services.AddHttpClient("ollama", (sp, c) =>
 {
@@ -48,14 +49,20 @@ builder.Services
 
 var app = builder.Build();
 
+// Fail at startup, not on the first question, when the configured signing key is too short.
+app.Services.GetRequiredService<ConversationSigner>();
+
 app.UseExceptionHandler();
 
 app.MapPost("/api/v1/assistant/chat", async (
-    AssistantChatRequest request, AssistantChatService service, IOptions<AssistantOptions> options,
+    AssistantChatRequest request, AssistantChatService service, ConversationSigner signer, IOptions<AssistantOptions> options,
     ILogger<AssistantChatService> logger, CancellationToken ct) =>
 {
     if (AssistantChatService.Validate(request, options.Value) is { } error)
         return Results.Problem(error, statusCode: StatusCodes.Status400BadRequest, title: "請求格式錯誤");
+    if (!signer.Verify(request.Messages))
+        return Results.Problem("對話中有助理回覆不是由本服務產生，或已被修改。若 Assistant 剛重新啟動，請清除對話後再問一次。",
+            statusCode: StatusCodes.Status400BadRequest, title: "對話紀錄驗證失敗");
 
     try
     {

@@ -1,0 +1,32 @@
+%% FactoryLab 核心資料表：簡化自 er-overview.mmd，只列 8 張核心資料表與關聯，不列欄位。實線 = 資料庫 FK；虛線 = 跨模組邏輯關聯（無 FK，應用層驗證）。
+erDiagram
+    direction LR
+    factories["factories 工廠"]
+    lines["production_lines 產線"]
+    stations["stations 工作站"]
+    versions["template_versions 設備模板"]
+    devices["devices 設備"]
+    scenarios["scenarios 測試劇本"]
+    runs["simulation_runs 模擬執行"]
+    snapshots["device_snapshots 即時狀態"]
+
+    factories ||--o{ lines : ""
+    lines ||--o{ stations : ""
+    stations ||..o{ devices : ""
+    versions ||..o{ devices : ""
+    scenarios |o..o{ runs : ""
+    devices }o..o{ runs : ""
+    devices ||..o| snapshots : ""
+
+    classDef factory fill:#dbeafe,stroke:#2563eb
+    classDef template fill:#ede9fe,stroke:#7c3aed
+    classDef device fill:#dcfce7,stroke:#16a34a
+    classDef scenario fill:#fef3c7,stroke:#d97706
+    classDef simulation fill:#fee2e2,stroke:#dc2626
+    classDef monitoring fill:#e0f2fe,stroke:#0891b2
+    class factories,lines,stations factory
+    class versions template
+    class devices device
+    class scenarios scenario
+    class runs simulation
+    class snapshots monitoring

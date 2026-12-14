@@ -1,0 +1,108 @@
+%% 劇本、模擬執行與監控。實線 = 資料庫 FK；虛線 = 邏輯關聯（無 FK，應用層驗證）。
+erDiagram
+    direction LR
+
+    devices["device.devices（見設定資料）"] {
+        uuid id PK
+        varchar(64) code
+    }
+    scenarios["scenario.scenarios"] {
+        uuid id PK
+        varchar(200) name UK
+        varchar(2000) description "可為空"
+        int duration_seconds
+        int seed "亂數種子"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    scenario_steps["scenario.scenario_steps"] {
+        uuid id PK
+        uuid scenario_id FK "與 order 組成唯一"
+        int order "同一秒內的執行順序"
+        int at_seconds "第幾秒觸發"
+        varchar(64) device_code "→ devices.code"
+        varchar(32) action "Fault、Disconnect、SensorSpike 等"
+        int duration_seconds "可為空"
+        int count "可為空"
+        varchar(64) field "可為空"
+        float8 magnitude "可為空"
+    }
+    simulation_runs["simulation.simulation_runs"] {
+        uuid id PK
+        varchar(32) status "Pending → Running → Completed 等"
+        int active_slot UK "執行中為 1，結束為 NULL"
+        uuid scenario_id "→ scenarios，可為空"
+        int seed
+        int duration_seconds
+        int device_count
+        uuid_array device_ids "→ devices"
+        jsonb config_snapshot "送給 Worker 的設定快照"
+        varchar(100) idempotency_key UK "可為空"
+        varchar(64) request_hash "可為空"
+        timestamptz created_at
+        timestamptz started_at "可為空"
+        timestamptz ended_at "可為空"
+        timestamptz stop_requested_at "可為空"
+        timestamptz last_heartbeat_at "可為空"
+        varchar(200) worker_id "可為空"
+        varchar(4000) error "可為空"
+        bigint published
+        bigint failed
+        bigint dropped
+        bigint queue_full_dropped
+        bigint duplicated
+        int version "樂觀並行控制"
+    }
+    outbox_messages["simulation.outbox_messages"] {
+        uuid id PK
+        uuid run_id "→ simulation_runs"
+        varchar(100) message_id UK
+        varchar(64) type "StartSimulation / StopSimulation"
+        varchar(200) exchange
+        varchar(200) routing_key
+        jsonb payload
+        timestamptz created_at
+        timestamptz next_attempt_at
+        timestamptz dispatched_at "可為空"
+        timestamptz failed_at "可為空"
+        int attempts
+        varchar(2000) last_error "可為空"
+    }
+    inbox_messages["simulation.inbox_messages"] {
+        varchar(100) message_id PK
+        varchar(100) consumer PK
+        varchar(64) type "SimulationStarted 等"
+        timestamptz processed_at
+    }
+    device_snapshots["monitoring.device_snapshots"] {
+        varchar(200) device_key PK "工廠/產線/設備，例如 F1/L1/CNC-001"
+        varchar(64) factory_code
+        varchar(64) line_code
+        varchar(64) device_code "→ devices.code"
+        varchar(64) run_id "→ simulation_runs.id（無連字號），可為空"
+        bigint sequence
+        varchar(32) status "可為空"
+        varchar(32) connection "可為空"
+        varchar(32) last_message_kind
+        jsonb data "最新遙測值，可為空"
+        timestamptz timestamp "可為空"
+        timestamptz received_at
+        bigint message_count
+    }
+
+    scenarios ||--o{ scenario_steps : "CASCADE"
+    devices ||..o{ scenario_steps : "device_code"
+    scenarios |o..o{ simulation_runs : "scenario_id"
+    devices }o..o{ simulation_runs : "device_ids"
+    simulation_runs ||..o{ outbox_messages : "run_id"
+    simulation_runs |o..o{ device_snapshots : "run_id"
+    devices ||..o| device_snapshots : "device_code"
+
+    classDef device fill:#dcfce7,stroke:#16a34a
+    classDef scenario fill:#fef3c7,stroke:#d97706
+    classDef simulation fill:#fee2e2,stroke:#dc2626
+    classDef monitoring fill:#e0f2fe,stroke:#0891b2
+    class devices device
+    class scenarios,scenario_steps scenario
+    class simulation_runs,outbox_messages,inbox_messages simulation
+    class device_snapshots monitoring
