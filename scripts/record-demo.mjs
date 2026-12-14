@@ -1,11 +1,15 @@
-// 錄製 4 分鐘 MVP Demo（docs/videos/mvp-demo.mp4）。
+// 錄製 4 分鐘 MVP Demo（docs/demo.md 的 5 段 GIF）。
 //
 // 前置：docker compose --profile assistant up -d，且沒有執行中的模擬。
 // 腳本會啟動一次「CNC failure demo」模擬（240 秒），錄完後請到「模擬執行」停止或等它結束。
 //
 //   npm i playwright            # 在任一暫存資料夾安裝即可，不需加入專案
 //   node scripts/record-demo.mjs ./demo-out
-//   ffmpeg -i ./demo-out/raw.webm -t 240 -c:v libx264 -crf 26 -pix_fmt yuv420p -movflags +faststart -an docs/videos/mvp-demo.mp4
+//
+// 再依 docs/demo.md「重新錄影」的起點與長度切成 GIF，例如第 3 段：
+//   ffmpeg -ss 60 -t 60 -i ./demo-out/raw.webm \
+//     -vf "fps=8,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
+//     docs/images/demo/03-assistant-multi-turn.gif
 //
 // 每段結束時會等到預定時間點（00:30、01:00、02:00、03:00、03:40），畫面下方的說明列是腳本加上的。
 import { chromium } from 'playwright';
