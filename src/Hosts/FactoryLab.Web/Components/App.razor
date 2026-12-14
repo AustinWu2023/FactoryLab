@@ -7,6 +7,21 @@
     <base href="/" />
     <title>FactoryLab</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M6 25V14l6 4v-4l6 4V8h8v17Z' fill='white'/%3E%3C/svg%3E" />
+    @* Apply the stored theme before the stylesheet paints, so a dark-mode user never sees a light flash. Light is the default. *@
+    <script>
+        window.factoryLab = window.factoryLab || {};
+        (function (root) {
+            var key = "factorylab-theme";
+            function read() { try { return localStorage.getItem(key) === "dark" ? "dark" : "light"; } catch (e) { return "light"; } }
+            function apply(theme) { root.dataset.theme = theme; }
+            factoryLab.toggleTheme = function () {
+                var next = root.dataset.theme === "dark" ? "light" : "dark";
+                apply(next);
+                try { localStorage.setItem(key, next); } catch (e) { }
+            };
+            apply(read());
+        })(document.documentElement);
+    </script>
     <ResourcePreloader />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["FactoryLab.Web.styles.css"]" />

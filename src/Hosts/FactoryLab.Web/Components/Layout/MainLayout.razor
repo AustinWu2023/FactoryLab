@@ -23,6 +23,11 @@
         <NavLink class="nav-item" href="templates"><Icon Name="template" />設備模板</NavLink>
         <NavLink class="nav-item" href="scenarios"><Icon Name="scenario" />測試劇本</NavLink>
 
+        @* Plain JS handler (defined in App.razor) so the choice applies before Blazor connects and survives reconnects. *@
+        <button type="button" class="theme-toggle" onclick="factoryLab.toggleTheme()">
+            <span class="when-light"><Icon Name="moon" />深色模式</span>
+            <span class="when-dark"><Icon Name="sun" />淺色模式</span>
+        </button>
         <div class="sidebar-foot"><Icon Name="shield" /><span>本機可信環境工具<br />未啟用身分驗證</span></div>
     </nav>
     <main class="content">
