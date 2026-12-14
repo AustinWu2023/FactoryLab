@@ -48,6 +48,26 @@ public sealed class NavigationTests(BrowserFixture fixture) : PageTest(fixture)
     });
 
     [E2EFact]
+    public Task Theme_defaults_to_light_and_the_toggle_is_remembered() => RunAsync(async page =>
+    {
+        await OpenAsync(page, "", "總覽");
+        var html = page.Locator("html");
+        var sidebar = page.GetByRole(AriaRole.Navigation, new() { Name = "主選單" });
+        await Expect(html).ToHaveAttributeAsync("data-theme", "light");
+
+        await sidebar.GetByRole(AriaRole.Button, new() { Name = "深色模式" }).ClickAsync();
+        await Expect(html).ToHaveAttributeAsync("data-theme", "dark");
+
+        // The choice survives a full reload.
+        await page.ReloadAsync();
+        await Expect(Heading(page)).ToHaveTextAsync("總覽");
+        await Expect(html).ToHaveAttributeAsync("data-theme", "dark");
+
+        await sidebar.GetByRole(AriaRole.Button, new() { Name = "淺色模式" }).ClickAsync();
+        await Expect(html).ToHaveAttributeAsync("data-theme", "light");
+    });
+
+    [E2EFact]
     public Task Unknown_url_shows_the_not_found_page() => RunAsync(async page =>
     {
         await page.GotoAsync("no-such-page");
