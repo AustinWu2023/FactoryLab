@@ -21,6 +21,8 @@
     <!-- Messaging -->
     <PackageVersion Include="MQTTnet" Version="5.2.0.1603" />
     <PackageVersion Include="RabbitMQ.Client" Version="7.3.0" />
+    <!-- Pinned for the NSwag/NJsonSchema transitive dependency. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <!-- Hosting -->
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />
